@@ -171,7 +171,7 @@ speeds (slow, fast), acceleration and deceleration of each, STOP (the rotors bra
 (the mic angle), leakage (the direct signal around the cabinet) and HORN character (default, mellow, sharp). (Before 0.9.23, LIGHT's HORN character was a tone filter on the horn path, about 10 instructions a sample, fitted to CLASSIC's three filter sets;
 LIGHT's own internals (crossover frequency, AM and Doppler depths, reflection level) are factory tuning against CLASSIC,
 not on the screen. CLASSIC's geometry (horn and drum radius) is fixed: its angle tables are generated from it in `tools/`. The mics'
-distance is a choice since the unreleased 0.13 work: NORMAL (42 cm, setBfree's default) or CLOSE (9 cm, setBfree's minimum), each with its
+distance is a choice since the unreleased 0.13 work: NORMAL (42 cm, setBfree's default) or CLOSE (16 cm, setBfree's minimum), each with its
 own displacement and FIR tables (`tools/setbfree_ref/whirl_tables_close.bin`, `WHIRL_MIC_DIST=21`); the CLOSE tables are
 read from flash, the SRAM holds NORMAL's (the SRAM has no room for both).
 

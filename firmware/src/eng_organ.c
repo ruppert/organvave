@@ -710,7 +710,7 @@ enum {
     OP_DRV_TREB = 90,          /* (0.9.44) the drive's TREBLE, -5 .. +5 (c11: 0 flat, 1..5 up, 6..10 down (s - 11)); 0 in older patches */
     OP_DRV_MID = 91,           /* (0.9.44) its MIDDLE, the same coding */
     OP_DRV_BASS = 92,          /* (0.9.44) its BASS, the same coding */
-    OP_ROT_MICD = 93,          /* (0.13) the mics' distance: 0 NORMAL (42 cm, setBfree's default), 1 CLOSE (9 cm); 0 in older patches */
+    OP_ROT_MICD = 93,          /* (0.13) the mics' distance: 0 NORMAL (42 cm, setBfree's default), 1 CLOSE (16 cm); 0 in older patches */
     OP_NUM                      /* (94..95: reserved: 0 until then) */
 };
 /* ADVANCED EDIT's bytes: steps N and the default index D (the index is (byte + D) % N); the temperament and the crosstalk switch
