@@ -822,12 +822,12 @@ int main(int argc, char **argv)
             oa_page = 5;
             h_rv = frame_hash();
             turn(EN_K1, 1);
-            bad += check("REVERB: KNOB 1 raises the send (8 a detent)", TSEL->p[P_REV] == 8);
+            bad += check("REVERB: KNOB 1 raises the send (one percent a detent)", TSEL->p[P_REV] == send_val(1) && send_pct(TSEL->p[P_REV]) == 1);
             turn(EN_K1, -3);
             bad += check("  .. and stops at 0", TSEL->p[P_REV] == 0);
-            for (i = 0; i < 20u; i++)
+            for (i = 0; i < 105u; i++)
                 turn(EN_K1, 1);
-            bad += check("  .. and at 127", TSEL->p[P_REV] == 127);
+            bad += check("  .. and at 100 % (127)", TSEL->p[P_REV] == 127 && send_pct(127) == 100);
             turn(EN_K2, 1);
             bad += check("  .. KNOB 2: the type", song.g[G_RTYPE] == 2);
             for (i = 0; i < 4u; i++)
@@ -853,7 +853,7 @@ int main(int argc, char **argv)
             turn(EN_SELECT, 1);
             turn(EN_ALGO, 1);
             bad += check("DELAY: send (two detents), type (wraps back to REVERSE), time, feedback; SELECT then ALGORITHM: colour, mix",
-                         TSEL->p[P_DLY] == 16 && song.g[G_DTIME] == 6 && song.g[G_DRREV] == 72 && song.g[G_DFDBK] == 68 &&
+                         TSEL->p[P_DLY] == send_val(2) && send_pct(TSEL->p[P_DLY]) == 2 && song.g[G_DTIME] == 6 && song.g[G_DRREV] == 72 && song.g[G_DFDBK] == 68 &&
                          song.g[G_DCOLOR] == 56 && song.g[G_DMIX] == 72 && oa_row[6] == 5);
             for (i = 0; i < 30u; i++)
                 turn(EN_K4, 1);

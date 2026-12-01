@@ -1095,6 +1095,11 @@ static int32_t oa_step(int32_t v, int32_t s, int32_t mx)   /* one detent: 8 on t
 {
     return clamp(v + (s > 0 ? 8 : -8), 0, mx);
 }
+/* the sends (REVERB, DELAY; 0.13): stored 0..127 as before (saved values keep their sound), shown in whole percent, and a
+ * detent moves one percent, 0 .. 100 (owner). send_pct is oa_vpct's percent; send_val the stored value of a percent */
+static int32_t send_pct(int32_t v) { return (v * 100 + 63) / 127; }
+static int32_t send_val(int32_t p) { return (p * 127 + 50) / 100; }
+static int32_t send_step(int32_t v, int32_t s) { return send_val(clamp(send_pct(v) + (s > 0 ? 1 : -1), 0, 100)); }
 /* ------------------------------------------------------------- the FX pages --- */
 /* Every FX page is a list of rows. SELECT picks a row (it is drawn lit), ALGORITHM changes the picked row's value (clockwise: more),
  * and the knobs 1 to 4 go straight to the first four rows. A list longer than the screen scrolls with the pick. The rows of a page
@@ -1452,7 +1457,7 @@ static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
             oa_c9(OP_DRV_OUT, d);
     } else if (pg == 5u) {
         if (r == 0u)
-            TSEL->p[P_REV] = (uint8_t)oa_step(TSEL->p[P_REV], d, 127);
+            TSEL->p[P_REV] = (uint8_t)send_step(TSEL->p[P_REV], d);
         else if (r == 1u)
             song.g[G_RTYPE] = (int16_t)((song.g[G_RTYPE] + (d > 0 ? 1 : 4)) % 5);
         else if (r == 2u)
@@ -1461,7 +1466,7 @@ static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
             song.g[G_RDAMP] = (int16_t)oa_step(song.g[G_RDAMP], d, 127);
     } else if (pg == 6u) {
         if (r == 0u)
-            TSEL->p[P_DLY] = (uint8_t)oa_step(TSEL->p[P_DLY], d, 127);
+            TSEL->p[P_DLY] = (uint8_t)send_step(TSEL->p[P_DLY], d);
         else if (r == 1u)
             song.g[G_DTIME] = (int16_t)((song.g[G_DTIME] + (d > 0 ? 1 : 6)) % 7);
         else if (r == 2u)
