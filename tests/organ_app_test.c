@@ -547,7 +547,7 @@ int main(int argc, char **argv)
         turn(EN_SELECT, 1);
         bad += check("  .. SELECT picks the sixth row: the mic distance (0.13)", oa_row[3] == 5 && org_patch[OP_ROT_MICD] == 0);
         turn(EN_ALGO, 1);
-        bad += check("  .. ALGORITHM clockwise: CLOSE (16 cm), byte 1", org_patch[OP_ROT_MICD] == 1);
+        bad += check("  .. ALGORITHM clockwise: CLOSE (22 cm), byte 1", org_patch[OP_ROT_MICD] == 1);
         turn(EN_ALGO, -1);
         bad += check("  .. and back to NORMAL, which stops there", org_patch[OP_ROT_MICD] == 0);
         turn(EN_ALGO, -1);
