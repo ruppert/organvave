@@ -3,9 +3,9 @@
 # Copyright (C) 2026 Guilherme Ruppert (OrganVave)
 """Writes firmware/src/eng_rotary_tables.h (the rotary CLASSIC's angle tables, 1024 angles, for both mic distances)
 from tools/setbfree_ref/whirl_tables.bin (NORMAL: setBfree's default geometry, horn 19.2 cm, drum 22 cm, mic 42 cm,
-44.1 kHz) and tools/setbfree_ref/whirl_tables_close.bin (CLOSE: the same with the mic at 21 cm, half the distance).
+44.1 kHz) and tools/setbfree_ref/whirl_tables_close.bin (CLOSE: the same with the mic at 9 cm, setBfree's minimum).
 Both come from setBfree's own whirl.c (tools/setbfree_ref/whirl_tables.c; the CLOSE dump is
-WHIRL_MIC_DIST=21 sh-run of that program). The tap phases and spacings are the same in both; the check is in main().
+WHIRL_MIC_DIST=9 sh-run of that program). The tap phases and spacings are the same in both; the check is in main().
 
    python3 tools/gen_rotary_tables.py                     # from the checked-in .bin files
    python3 tools/gen_rotary_tables.py FILE.bin CLOSE.bin  # from other dumps
@@ -95,7 +95,7 @@ def main():
         out.append("  },")
     out.append("};")
     out.append("")
-    out.append("/* the CLOSE mic (21 cm, half the distance): the same tables, read from flash (the SRAM holds NORMAL's) */")
+    out.append("/* the CLOSE mic (9 cm): the same tables, read from flash (the SRAM holds NORMAL's) */")
     out.append("static const int32_t ROT_DISP_CLOSE[4][ROT_NA] = {")
     for k in range(4):
         out.append("  {")

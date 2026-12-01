@@ -8,7 +8,7 @@
  * 2. stopped rotors: no sidebands (rounding noise only), and the same render twice is identical.
  * 3. the speed ramp: reaches its target exactly (no stall short of it, 400 rpm horn, 340 rpm drum) and holds.
  * 4. bounds: a loud chord and full-scale sines at the filters' resonances never overflow (the output stays within 8x full scale, the rms in setBfree's range) with both rotors turning; silence in, silence out.
- * 5. the mics at 21 cm (CLOSE, 0.13): the sidebands are setBfree's at whirl.mic.distance 21 (the same numbers, WHIRL_MIC_DIST=21),
+ * 5. the mics at 9 cm (CLOSE, 0.13): the sidebands are setBfree's at whirl.mic.distance 9 (WHIRL_MIC_DIST=9),
  *    and the sound differs from 42 cm. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,7 +23,7 @@ static void check(const char *what, int ok)
     bad += !ok;
 }
 static uint32_t mic_deg = 180;                       /* render(): the horn mic angle */
-static uint32_t mic_close = 0;                       /* render(): the mics' distance, 1 CLOSE (21 cm) */
+static uint32_t mic_close = 0;                       /* render(): the mics' distance, 1 CLOSE (9 cm) */
 static uint32_t turn(double rpm) { return (uint32_t)(rpm / 60.0 / 44100.0 * 4294967296.0 + 0.5); }
 
 /* renders n samples of in[] (float, 1.0 = full scale) into L, R (float) */
@@ -77,24 +77,24 @@ int main(void)
     check("sideband at 440 + 6.67 Hz is setBfree's -26.82 dB", fabs(s2 + 26.82) < 0.5);
     check("sideband at 440 - 13.33 Hz is setBfree's -30.48 dB", fabs(s3 + 30.48) < 0.5);
 
-    /* 5. the mics at 21 cm (CLOSE, 0.13): setBfree's whirl.mic.distance 21 (WHIRL_MIC_DIST=21 whirl_render: the
-     * left -17.39 / -27.96 / -31.11 dB, the right -9.32 / -16.55 / -18.06 dB) and the tables switch, not only the sound */
+    /* 5. the mics at 9 cm (CLOSE, 0.13): setBfree's whirl.mic.distance 9 (WHIRL_MIC_DIST=9 whirl_render: the
+     * left -23.28 / -34.15 / -43.59 dB, the right -16.51 / -23.56 / -31.45 dB) and the tables switch, not only the sound */
     mic_close = 1;
     render(in, L, R, N, 400, 0);
     s1 = 20 * log10(amp(L + 3 * 44100, 44100, 440.0 - fr) / amp(L + 3 * 44100, 44100, 440.0));
     s2 = 20 * log10(amp(L + 3 * 44100, 44100, 440.0 + fr) / amp(L + 3 * 44100, 44100, 440.0));
     s3 = 20 * log10(amp(L + 3 * 44100, 44100, 440.0 - 2 * fr) / amp(L + 3 * 44100, 44100, 440.0));
-    printf("rotary: mics at 21 cm, left sidebands %.2f %.2f %.2f dB\n", s1, s2, s3);
-    check("mics at 21 cm: the left sidebands are setBfree's (-17.39 / -27.96 / -31.11 dB)",
-          fabs(s1 + 17.39) < 0.5 && fabs(s2 + 27.96) < 0.5 && fabs(s3 + 31.11) < 0.5);
+    printf("rotary: mics at 9 cm, left sidebands %.2f %.2f %.2f dB\n", s1, s2, s3);
+    check("mics at 9 cm: the left sidebands are setBfree's (-23.28 / -34.15 / -43.59 dB)",
+          fabs(s1 + 23.28) < 0.5 && fabs(s2 + 34.15) < 0.5 && fabs(s3 + 43.59) < 0.5);
     s1 = 20 * log10(amp(R + 3 * 44100, 44100, 440.0 - fr) / amp(R + 3 * 44100, 44100, 440.0));
     s2 = 20 * log10(amp(R + 3 * 44100, 44100, 440.0 + fr) / amp(R + 3 * 44100, 44100, 440.0));
     s3 = 20 * log10(amp(R + 3 * 44100, 44100, 440.0 - 2 * fr) / amp(R + 3 * 44100, 44100, 440.0));
-    check("mics at 21 cm: the right sidebands are setBfree's (-9.32 / -16.55 / -18.06 dB)",
-          fabs(s1 + 9.32) < 0.5 && fabs(s2 + 16.55) < 0.5 && fabs(s3 + 18.06) < 0.5);
+    check("mics at 9 cm: the right sidebands are setBfree's (-16.51 / -23.56 / -31.45 dB)",
+          fabs(s1 + 16.51) < 0.5 && fabs(s2 + 23.56) < 0.5 && fabs(s3 + 31.45) < 0.5);
     mic_close = 0;
     render(in, L2, R2, N, 400, 0);
-    check("mics at 21 cm: the sound differs from 42 cm (the tables switch)", memcmp(L, L2, sizeof L) != 0);
+    check("mics at 9 cm: the sound differs from 42 cm (the tables switch)", memcmp(L, L2, sizeof L) != 0);
 
     mic_deg = 90;
     render(in, L, R, N, 400, 0);
