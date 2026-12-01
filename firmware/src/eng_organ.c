@@ -669,7 +669,7 @@ enum {
     OP_ROT_HFAST = 52,          /* horn FAST speed, c9: index 4 is 390 rpm (since 0.9.3; setBfree's 423) */
     OP_ROT_DSLOW = 53,          /* drum SLOW speed, c9: index 4 is 36 rpm */
     OP_ROT_DFAST = 54,          /* drum FAST speed, c9: index 4 is 357 rpm */
-    OP_ROT_HRAMP = 55,          /* horn acceleration time (and deceleration, twice it), c9: index 4 is 1.5 s (since 0.9.3; setBfree's 0.161 s), x1.4 a step (higher: slower) */
+    OP_ROT_HRAMP = 55,          /* horn acceleration time, c9: index 4 is 1.5 s (since 0.9.3; setBfree's 0.161 s), x1.4 a step (higher: slower). Since 0.13.0 its deceleration has its own byte (OP_ROT_HDEC) */
     OP_ROT_DRAMP = 56,          /* drum acceleration time, c9: index 4 is 4.1 s, x1.4 a step */
     /* ADVANCED EDIT (version 0.9.4; 0 in older patches = setBfree's defaults). Every byte is a step count N and a default index D
      * (ORG_ADV below): the index is (byte + D) % N, so a patch of zeros is the default. */
@@ -711,7 +711,9 @@ enum {
     OP_DRV_MID = 91,           /* (0.9.44) its MIDDLE, the same coding */
     OP_DRV_BASS = 92,          /* (0.9.44) its BASS, the same coding */
     OP_ROT_MICD = 93,          /* (0.13) the mics' distance: 0 NORMAL (42 cm, setBfree's default), 1 CLOSE (22 cm); 0 in older patches */
-    OP_NUM                      /* (94..95: reserved: 0 until then) */
+    OP_ROT_HDEC = 94,          /* (0.13.0) the horn's deceleration time, c9: index 4 is 3.0 s (setBfree's 0.321 s), x1.4 a step; 0 in older patches = index 4, the old default */
+    OP_ROT_DDEC = 95,          /* (0.13.0) the drum's deceleration time, c9: index 4 is 1.4 s (setBfree's 1.371 s); 0 in older patches = index 4 */
+    OP_NUM                      /* (96: the record ends here) */
 };
 /* ADVANCED EDIT's bytes: steps N and the default index D (the index is (byte + D) % N); the temperament and the crosstalk switch
  * are the older bytes 27 and 28 (N 3, D 0 and N 2, D 1: they keep their coding) */
@@ -781,7 +783,7 @@ static uint32_t org_pmax(uint32_t i)
         return 2u;
     if (i == OP_DRV_TONE)
         return 0u;                      /* (0.9.44: the tone stack's bytes took its place; org_sanitize moves an old value first) */
-    if (i == OP_ROT_BAL || i == OP_DRV_FAT || (i > OP_DRV_TONE && i <= OP_ROT_DRAMP))
+    if (i == OP_ROT_BAL || i == OP_DRV_FAT || (i > OP_DRV_TONE && i <= OP_ROT_DRAMP) || i == OP_ROT_HDEC || i == OP_ROT_DDEC)
         return 8u;
     if (i == OP_DRV_TYPE)
         return 8u;                      /* (0.11.0: seven types, the bytes 2 .. 8, EXTREME last; 0.9.41: 2 .. 7) */

@@ -630,7 +630,7 @@ static void oa_ctl_cc(uint32_t b, uint32_t v)
         org_set(b, org_bi(b, idx));
     else if (b == OP_DRV_TONE)                          /* (0.9.44: the TONE's CC drives the TREBLE, -5 .. +5) */
         org_set(OP_DRV_TREB, org_b11((int32_t)((v * 10u + 63u) / 127u) - 5));
-    else if (b > OP_DRV_TONE && b <= OP_ROT_DRAMP)
+    else if ((b > OP_DRV_TONE && b <= OP_ROT_DRAMP) || b == OP_ROT_HDEC || b == OP_ROT_DDEC)
         org_set(b, org_b9(idx));
     else if (b == OP_EQ_LOW || b == OP_EQ_MID || b == OP_EQ_HIGH)
         org_set(b, eq_byte((int32_t)idx - 12));
@@ -1066,12 +1066,12 @@ static int32_t send_step(int32_t v, int32_t s) { return send_val(clamp(send_pct(
  * and the knobs 1 to 4 go straight to the first four rows. A list longer than the screen scrolls with the pick. The rows of a page
  * are what oa_val shows and oa_adj1 changes (one detent). */
 #define OA_VIS 8u                                       /* rows on the screen (AF_M, 24 px apart: 34 .. 202, down to the foot rule) */
-static const uint8_t OA_NR[9] = {0, 0, 5, 13, 6, 4, 6, 4, 30};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
+static const uint8_t OA_NR[9] = {0, 0, 5, 15, 6, 4, 6, 4, 30};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
 static const char *const OA_LB[9][30] = {
     {0},
     {0},
     {"PERCUSSION", "VOLUME", "DECAY", "HARMONIC", "VIBRATO"},
-    {"ROTARY", "MODEL", "HORN", "SPEED", "MIC ANGLE", "MIC DISTANCE", "HORN LEVEL", "HORN SLOW", "HORN FAST", "DRUM SLOW", "DRUM FAST", "HORN RAMP", "DRUM RAMP"},
+    {"ROTARY", "MODEL", "HORN", "SPEED", "MIC ANGLE", "MIC DISTANCE", "HORN LEVEL", "HORN SLOW", "HORN FAST", "DRUM SLOW", "DRUM FAST", "HORN RAMP UP", "HORN RAMP DOWN", "DRUM RAMP UP", "DRUM RAMP DOWN"},
     {"TYPE", "GAIN", "TREBLE", "MIDDLE", "BASS", "OUTPUT"},
     {"SEND", "TYPE", "SIZE", "TONE"},
     {"SEND", "TYPE", "TIME", "FEEDBACK", "COLOUR", "MIX"},
@@ -1279,8 +1279,12 @@ static void oa_val(uint32_t pg, uint32_t r, oa_val_t *v)
             oa_vspeed(v, OP_ROT_DFAST, 5955u);
         else if (r == 11u)
             oa_vramp(v, OP_ROT_HRAMP, 1500000u, 1);
-        else
+        else if (r == 12u)
+            oa_vramp(v, OP_ROT_HDEC, 3000000u, 1);
+        else if (r == 13u)
             oa_vramp(v, OP_ROT_DRAMP, 4127000u, 0);
+        else
+            oa_vramp(v, OP_ROT_DDEC, 1371000u, 1);
     } else if (pg == 4u) {
         if (r == 0u) {
             oa_vt(v, OA_DRV_NAME[dr_type_of(org_patch[OP_DRV_TYPE])]);
@@ -1409,8 +1413,14 @@ static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
             org_set(OP_ROT_MICD, on);
         else if (r == 6u)
             org_set(OP_ROT_BAL, (uint32_t)clamp(oa_u(OP_ROT_BAL, 8u) + d, 0, 8));
+        else if (r == 12u)
+            oa_c9(OP_ROT_HDEC, d);
+        else if (r == 13u)
+            oa_c9(OP_ROT_DRAMP, d);
+        else if (r == 14u)
+            oa_c9(OP_ROT_DDEC, d);
         else
-            oa_c9(OP_ROT_HSLOW + r - 7u, d);
+            oa_c9(OP_ROT_HSLOW + r - 7u, d);            /* (rows 7..11: the speeds and the horn's acceleration) */
     } else if (pg == 4u) {
         if (r == 0u)
             org_set(OP_DRV_TYPE, 2u + (uint32_t)clamp((int32_t)dr_type_of(org_patch[OP_DRV_TYPE]) + d, 0, DR_NAMES - 1));   /* the bytes 2 .. 8 (0.11.0) */

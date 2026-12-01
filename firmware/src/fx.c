@@ -1059,7 +1059,7 @@ static volatile uint8_t rot_on;
 /* the organ's effects settings (the patch bytes OP_ROT .. OP_DRV_FAT), taken at the next block after a change */
 /* the drive's output gain: setBfree's 0.8795 and 3 dB (the curve saturates: with a few keys it comes out 2 to 16 dB below the dry mix, with a full chord about 2 dB) */
 static const uint16_t ROT_BAL_HL[9] = {5734, 6820, 8110, 9644, 11469, 13639, 16220, 19288, 22938};
-/* the rotary's speed and ramp scales (the bytes OP_ROT_HSLOW .. OP_ROT_DRAMP, index 0..8, 4 the default): 1.12^(i-4) and 1.4^(i-4), Q8 */
+/* the rotary's speed and ramp scales (the bytes OP_ROT_HSLOW .. OP_ROT_DRAMP and OP_ROT_HDEC, OP_ROT_DDEC, index 0..8, 4 the default): 1.12^(i-4) and 1.4^(i-4), Q8 */
 static const uint16_t ROT_SPF[9] = {163, 182, 204, 229, 256, 287, 321, 360, 403};
 static const uint16_t ROT_RTF[9] = {67, 93, 131, 183, 256, 358, 502, 702, 983};
 /* rot_k (the ramp's step per block, Q30) of the four base times (horn up 1.5 s, horn down 3.0 s, drum up 4.127 s, drum down
@@ -1095,10 +1095,11 @@ static void fx_organ_apply(void)
                sp ? rot_inc(((sp == 1u ? 600u : 5955u) * ROT_SPF[org_c9(org_patch[sp == 1u ? OP_ROT_DSLOW : OP_ROT_DFAST])]) >> 8) : 0u);
     {   /* the ramps: the horn 1.5 s up / 3.0 s down (setBfree's 0.161 / 0.321 before 0.9.3), drum 4.127 s / 1.371 s, each scaled (x1.4 a step): ROT_KT, no division here */
         uint32_t hi = org_c9(org_patch[OP_ROT_HRAMP]), di = org_c9(org_patch[OP_ROT_DRAMP]);
+        uint32_t hd = org_c9(org_patch[OP_ROT_HDEC]), dd = org_c9(org_patch[OP_ROT_DDEC]);   /* (0.13.0: the decelerations have their own index) */
         rot_st.k_ha = ROT_KT[0][hi];
-        rot_st.k_hd = ROT_KT[1][hi];
+        rot_st.k_hd = ROT_KT[1][hd];
         rot_st.k_da = ROT_KT[2][di];
-        rot_st.k_dd = ROT_KT[3][di];
+        rot_st.k_dd = ROT_KT[3][dd];
     }
     rot_st.hset = org_patch[OP_ROT_HORN];
     rot_mic(&rot_st, 180u - 30u * org_patch[OP_ROT_MIC]);

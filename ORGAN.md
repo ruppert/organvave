@@ -367,6 +367,7 @@ designed one; the static budget of the new functions.
 | 0.9.10 | power-on: the first factory preset always (the autosave not restored) |
 | 0.9.5 | the key click twice setBfree's by default (attack level step 20 = 1.0, release 0.5; the envelopes signed so ADVANCED EDIT reaches 2.0), GLO with an upper (ALL), a lower and a pedal MIDI channel and MIDI CC / MIDI Learn (86 controls, the CCs in `set_bytes` rows 8..10), ADVANCED EDIT SPLIT / SPLIT POINT (patch bytes 82, 83), the crosstalk rows switch CROSSTALK on; the crosstalk engine was checked again (audible at the extremes, tests/organ_adv_test.c section 6) (not yet on an FM-1) |
 | 0.9.x | further betas |
+| 0.13.0 | the rotary: MIC ANGLE (WIDTH renamed), MIC DISTANCE (NORMAL 42 cm, CLOSE 22 cm, its tables from setBfree at that distance), and separate decelerations for the horn and the drum (HORN RAMP DOWN, DRUM RAMP DOWN: own indices, bytes 94 and 95; the ramps are four rows). The record is 96 bytes; the editor now sends the bytes 93..95 |
 | 1.0.0 | after the owner tests it on the hardware |
 
 ## Phase 1 findings
