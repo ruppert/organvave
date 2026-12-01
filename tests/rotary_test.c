@@ -21,8 +21,6 @@ static void check(const char *what, int ok)
     bad += !ok;
 }
 static uint32_t mic_deg = 180;                       /* render(): the horn mic angle */
-static uint8_t var_req = 0;                         /* render(): the classic variant (ROT_V_*, ROT_VAR) */
-static int32_t vg_req = 1 << 24;                    /* render(): its level gain, Q24 */
 static uint32_t turn(double rpm) { return (uint32_t)(rpm / 60.0 / 44100.0 * 4294967296.0 + 0.5); }
 
 /* renders n samples of in[] (float, 1.0 = full scale) into L, R (float) */
@@ -32,7 +30,6 @@ static void render(const float *in, float *L, float *R, size_t n, double hrpm, d
     int32_t x[ROT_CTL], l[ROT_CTL], rr[ROT_CTL];
     size_t i, j;
     rot_init(r); r->k_ha = rot_k(161000u); r->k_hd = rot_k(321000u);   /* (setBfree's horn ramps: the reference's; the firmware's defaults are slower since 0.9.3) */
-    r->var = var_req; r->vg = (float)vg_req * (1.0f / 16777216.0f);   /* the float engine: vg is the gain as a float */
     rot_mic(r, mic_deg);
     rot_target(r, turn(hrpm), turn(drpm));
     for (i = 0; i < n; i += ROT_CTL) {
@@ -134,36 +131,5 @@ int main(void)
     memset(in, 0, sizeof in);
     render(in, L, R, N, 400, 340);
     check("silence in, silence out", peak(L, N) == 0 && peak(R, N) == 0);
-    /* 5. the models of the CLASSIC engine (0 CLASSIC, 1 CLASSIC 2 .. 4 CLASSIC 5): the same chord through each, from the
-     *    firmware's own tables (ROT_VAR, ROT_VG). Each one's level is within 0.05 dB of CLASSIC's, and each keeps a
-     *    sound close to CLASSIC (CLASSIC 2 and 5: above 30 dB SNR, the horn's geometry every 8 or 4 samples; CLASSIC 3 and
-     *    CLASSIC 4, the horn taps: another colour, between 10 and 25 dB SNR). */
-    {
-        static float V[5][N];
-        double lev[5], snr[5];
-        size_t k, m;
-        for (i = 0; i < N; i++) in[i] = 0.25f * (float)(sin(2 * M_PI * 110 * i / 44100.0) + sin(2 * M_PI * 440 * i / 44100.0) + sin(2 * M_PI * 880 * i / 44100.0)) + 0.2f * (float)sin(2 * M_PI * 1760 * i / 44100.0);
-        for (m = 0; m < 5; m++) {
-            var_req = ROT_VAR[m]; vg_req = ROT_VG[m];
-            render(in, L, R, N, 400, 340);
-            memcpy(V[m], L, sizeof V[m]);
-        }
-        for (m = 0; m < 5; m++) {
-            double l = 0, sv = 0, nv = 0;
-            for (k = 0; k < N; k++) {
-                l += (double)V[m][k] * V[m][k];
-                sv += (double)V[0][k] * V[0][k];
-                nv += ((double)V[0][k] - V[m][k]) * ((double)V[0][k] - V[m][k]);
-            }
-            lev[m] = 10 * log10(l);
-            snr[m] = m == 0 ? 999 : 10 * log10(sv / (nv > 0 ? nv : 1e-30));
-        }
-        printf("rotary: models: level CLASSIC 2 %.3f, CLASSIC 3 %.3f, CLASSIC 4 %.3f, CLASSIC 5 %.3f dB against CLASSIC; SNR to CLASSIC %.1f, %.1f, %.1f, %.1f dB\n",
-               lev[1] - lev[0], lev[2] - lev[0], lev[3] - lev[0], lev[4] - lev[0], snr[1], snr[2], snr[3], snr[4]);
-        check("models: CLASSIC 2 at CLASSIC's level (within 0.05 dB) and above 30 dB SNR (horn geometry every 8 samples)", fabs(lev[1] - lev[0]) < 0.05 && snr[1] > 30);
-        check("models: CLASSIC 3 at CLASSIC's level (within 0.05 dB) and another colour (SNR 10 to 25 dB)", fabs(lev[2] - lev[0]) < 0.05 && snr[2] > 10 && snr[2] < 25);
-        check("models: CLASSIC 4 (drum every 4, four horn taps) at CLASSIC's level (within 0.05 dB) and 10 to 25 dB SNR", fabs(lev[3] - lev[0]) < 0.05 && snr[3] > 10 && snr[3] < 25);
-        check("models: CLASSIC 5 at CLASSIC's level (within 0.05 dB) and above 30 dB SNR (horn geometry every 4 samples)", fabs(lev[4] - lev[0]) < 0.05 && snr[4] > 30);
-    }
     return bad ? 1 : 0;
 }

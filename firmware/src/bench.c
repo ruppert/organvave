@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Guilherme Ruppert (OrganVave) */
 /* BENCHMARK (0.11.0, GLOBAL > BENCHMARK): the runner. Fourteen kernels (kernel 8: the organ played, 25 keys changing each block,
  * the crosstalk on and the scanner on the upper manual; the patch is saved and restored; kernel 9: the rotary as
- * CLASSIC 5, the same input as kernel 7; kernels 10 and 11: kernel 8 with the crosstalk only, and with the scanner only;
+ * "122" (the only rotary model since 0.13), the same input as kernel 7; kernels 10 and 11: kernel 8 with the crosstalk only, and with the scanner only;
  * kernel 12: kernel 8 with neither, the base for the three; kernel 13: the crosstalk and the scanner as kernel 8,
  * the 25 keys held without change, to separate the cost of the churn), each the work of one second of audio: the wheels,
  * the FIR and the DRIVE in integers and in single precision, the organ itself (float, ten keys held), and the rotary
@@ -102,9 +102,7 @@ static void bench_setup(uint32_t k)             /* not timed: the states the ker
             org_key(36u + i, 1u);
     } else if (k == 7u || k == 9u) {
         rot_init(&brot);                        /* the cabinet at rest, the rotors at 400 / 340 rpm (649277 / 551885 per sample) */
-        rot_target(&brot, 649277u, 551885u);
-        if (k == 9u)
-            rotary_model(&brot, 4u);            /* CLASSIC 5 */
+        rot_target(&brot, 649277u, 551885u);    /* (kernel 9: the same model, "122"; the only one since 0.13) */
     } else if (k == 4u || k == 5u) {
         dr_init(&bdr);
         dr_user(&bdr, k == 4u ? 2u : 8u, 40u, 4u);  /* TUBE DRIVE (2) or EXTREME (8), GAIN 4.0 */

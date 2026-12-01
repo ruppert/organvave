@@ -105,7 +105,7 @@
     <div class="set row">
       <label class="chk"><input type="checkbox" id="rot"> Rotary on</label>
       <label>Model
-        <select id="rmodel"><option value="0">Classic (setBfree's whirl)</option><option value="1">Classic 2 (cheaper: horn geometry every 8 samples)</option><option value="2">Classic 3 (four horn taps)</option><option value="3">Classic 4 (drum every 4 samples, four horn taps)</option><option value="4">Classic 5 (cheaper: horn geometry every 4 samples)</option></select>
+        <select id="rmodel"><option value="1">122</option></select>
       </label>
       <label>Speed
         <select id="rspeed"><option value="0">Stop</option><option value="1">Slow</option><option value="2">Fast</option></select>
@@ -445,7 +445,7 @@ function showPatch() {
   $("vibUp").checked = patch[OP_VIB_ROUTE] ? !!patch[OP_VIB_UP] : true;   /* a patch of 0.10.1 (route 0): both manuals */
   $("vibLo").checked = patch[OP_VIB_ROUTE] ? !!patch[OP_VIB_LO] : true;
   $("rot").checked = !!patch[OP_ROT];
-  $("rmodel").value = String(patch[OP_ROT_MODEL] ?? 0);
+  $("rmodel").value = "1";                   /* the only model, 122 (since 0.13; the stored value is not read) */
   $("rspeed").value = String(patch[OP_ROT_SPEED] ?? 0);
   $("rhorn").value = String(patch[OP_ROT_HORN] ?? 0);
   $("rmic").value = String(patch[OP_ROT_MIC] ?? 0);
@@ -493,7 +493,7 @@ function fromControls() {
   patch[OP_VIB_LO] = $("vibLo").checked ? 1 : 0;
   patch[OP_VIB_ROUTE] = 1;
   patch[OP_ROT] = $("rot").checked ? 1 : 0;
-  patch[OP_ROT_MODEL] = Number($("rmodel").value);
+  patch[OP_ROT_MODEL] = 1;                   /* 122 */
   patch[OP_ROT_SPEED] = Number($("rspeed").value);
   patch[OP_ROT_HORN] = Number($("rhorn").value);
   patch[OP_ROT_MIC] = Number($("rmic").value);

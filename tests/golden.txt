@@ -1,8 +1,8 @@
 # Golden renders (tests/regress.c): name, FNV-1a 64 of the output samples.
 # Rewritten by GOLDEN_UPDATE=1 -- only for an intended change of the sound.
-preset/ORGAN/00_JAZZ_B3 576ef66a1ce472be
-preset/ORGAN/01_FULL_ORGAN 45b5e3fe7bb8cd09
-preset/ORGAN/02_GOSPEL 48c9df1c4f00f315
+preset/ORGAN/00_JAZZ_B3 a7ddda40a08df996
+preset/ORGAN/01_FULL_ORGAN fcad41fc8051d48f
+preset/ORGAN/02_GOSPEL 0fbc44eada9938f4
 preset/ORGAN/03_JAZZ 89cd2a6da0b37d8c
 preset/ORGAN/04_BALLAD fffc36c8705cf19e
 preset/ORGAN/05_WHISTLE 7aa0aa28a91e23df
@@ -10,17 +10,17 @@ preset/ORGAN/06_CLARINET 652e618d21dda2d8
 preset/ORGAN/07_REED fbeb1e02694604bf
 preset/ORGAN/08_SWEET f03d7e94be07fb20
 preset/ORGAN/09_BLUES 4d7dab296367105e
-preset/ORGAN/10_ROCK 73da0277aaaf8dc2
+preset/ORGAN/10_ROCK 75c1d6ec2c70104b
 preset/ORGAN/11_SOUL 3bf3deb0e0b21f74
 preset/ORGAN/12_CHURCH e353fe73036984fb
 preset/ORGAN/13_STRINGS 2f4603824d81fa6f
 preset/ORGAN/14_FLUTE 04e2b28f3e222b24
-preset/ORGAN/15_TREMOLO 066eac46e99f30cc
+preset/ORGAN/15_TREMOLO 18fac2d923019b11
 preset/ORGAN/16_BRIGHT 78c5bd32d377f697
-sends/ORGAN/dry 45cde038f10e1b79
-sends/ORGAN/chorus 82b24511e331f674
-sends/ORGAN/delay 4866dcc7ca700e9c
-sends/ORGAN/reverb 6dc010d34359ec1a
-sends/ORGAN/all ad6a2f59d259906b
-sends/ORGAN/dist a024c362b7c5ef23
-seq/ORGAN/16_steps 20efcfb74a30aede
+sends/ORGAN/dry 26b712436c3a2a0f
+sends/ORGAN/chorus 1ec3d7819d4040b7
+sends/ORGAN/delay d1773f32a6b5fbd9
+sends/ORGAN/reverb 95a929f1b33a8439
+sends/ORGAN/all 4b15fae4fee8ed4b
+sends/ORGAN/dist 60e4adb3f9229cbb
+seq/ORGAN/16_steps 9cbaaa61598826ab

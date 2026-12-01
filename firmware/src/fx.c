@@ -1055,7 +1055,6 @@ static volatile uint8_t dr_on;                          /* 0 off, 1 on (the effe
  * sum of the mix and the reverb's return goes through the cabinet and comes out in stereo */
 static rot_t rot_st;                                    /* .bss, not .pool (the POOL region is full) */
 static volatile uint8_t rot_on;
-static volatile uint8_t rot_model_req;                  /* 0 CLASSIC .. 4 CLASSIC 5 (the effects section sets it) */
 
 /* the organ's effects settings (the patch bytes OP_ROT .. OP_DRV_FAT), taken at the next block after a change */
 /* the drive's output gain: setBfree's 0.8795 and 3 dB (the curve saturates: with a few keys it comes out 2 to 16 dB below the dry mix, with a full chord about 2 dB) */
@@ -1090,7 +1089,6 @@ static void fx_organ_apply(void)
         return;
     fxo_seen = org_pgen;
     rot_on = org_patch[OP_ROT];
-    rot_model_req = org_patch[OP_ROT_MODEL];
     sp = org_patch[OP_ROT_SPEED];       /* setBfree's speeds: horn 0.672 / 6.5 Hz (390 rpm), drum 0.600 / 5.955 Hz, each scaled by its byte (12 % a step) */
     rot_target(&rot_st,
                sp ? rot_inc(((sp == 1u ? 672u : 6500u) * ROT_SPF[org_c9(org_patch[sp == 1u ? OP_ROT_HSLOW : OP_ROT_HFAST])]) >> 8) : 0u,
@@ -1219,7 +1217,6 @@ static void mix_block(int32_t *out, uint32_t n)
         if (rot_idle >= ROT_IDLE_BLOCKS)                /* (and the input stays zero while it is that quiet: v >> 2 of a faint, */
             for (i = 0; i < n; i++)                     /* mostly negative remainder is a constant -1 the cabinet would carry to the output x4) */
                 xin[i] = 0;
-        rotary_model(&rot_st, rot_model_req);
         rot_block(&rot_st, xin, ol, orr, n);
         rot_w += rot_on ? FX_FADE : -FX_FADE;
         rot_w = rot_w < 0 ? 0 : rot_w > 32768 ? 32768 : rot_w;

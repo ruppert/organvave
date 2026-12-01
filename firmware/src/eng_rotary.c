@@ -40,15 +40,8 @@ static int32_t rot_disp_ram[4][ROT_NA];
 #define ROT_D 12                       /* the taps' delays (ROT_DISP, ROT_SPACE) are Q12 samples */
 #define ROT_CTL 32u                    /* the speed ramp's block (setBfree's bufferLengthSamples) */
 #define ROT_FS 44100u
-/* the variants (rot_t.var, the classic engine's options; 0 is setBfree's CLASSIC, bit for bit in its structure):
- *   ROT_V_DRUM4 the drum taps' displacement refreshed every 4 samples
- *   ROT_V_TAP4  the horn's last tap pair (4, 5) left out (four horn taps)
- *   ROT_V_GEOM8 the horn taps' geometry (FIR and delay) computed every 8 samples, the delay ramped between them
- *   ROT_V_GEOM4 the same every 4 samples */
-#define ROT_V_DRUM4 2u
-#define ROT_V_TAP4 4u
-#define ROT_V_GEOM8 16u
-#define ROT_V_GEOM4 32u
+/* the one model, "122" (CLASSIC 2 since 0.9.23): the horn's geometry every 8 samples, six horn taps, the drum every
+ * sample. The other variants of the classic engine are gone (0.13). */
 #define RC_UNIT (1.0f / 32768.0f)      /* Q15 -> units */
 #define RC_Q12 (1.0f / 4096.0f)        /* a delay's fraction */
 #define RC_REFL (6554.0f / 16384.0f)   /* the reflection's 0.4 */
@@ -73,13 +66,11 @@ typedef struct {
     float hh[3][4];                    /* the horn's history for the three tap pairs, newest first */
     float HL[ROT_LINE], HR[ROT_LINE], DL[ROT_LINE], DR[ROT_LINE];
     uint32_t outpos;
-    uint8_t var;                       /* the variant (ROT_V_*), 0 CLASSIC */
-    float vg;                          /* the variant's output gain (1.0 for CLASSIC): it matches CLASSIC's level */
-    int32_t dc[6];                     /* the drum taps' displacements, Q12 samples (every sample, or every 4 with ROT_V_DRUM4) */
-    int32_t geo_ok;                    /* CLASSIC 5: the anchors below are valid (0 after a block without ROT_V_GEOM8/4) */
-    int32_t ga[6], gb[6];              /* CLASSIC 5: the horn delays (Q12) at the current anchor and at the next (8 samples ahead) */
-    int32_t sl[6], cur[6];             /* CLASSIC 5: the delays' step per sample and their running value (Q12) */
-    int16_t cA[6][5], cB[6][5];        /* CLASSIC 5: the horn FIRs at the current and the next anchor (Q15) */
+    int32_t dc[6];                     /* the drum taps' displacements, Q12 samples (every sample) */
+    int32_t geo_ok;                    /* the anchors below are valid (0 until the first block) */
+    int32_t ga[6], gb[6];              /* the horn delays (Q12) at the current anchor and at the next (8 samples ahead) */
+    int32_t sl[6], cur[6];             /* the delays' step per sample and their running value (Q12) */
+    int16_t cA[6][5], cB[6][5];        /* the horn FIRs at the current and the next anchor (Q15) */
 } rot_t;
 
 /* one of the five filters in coupled form (c = s, w, c0, c1, d; A = [[s, w], [-w, s]], B = (1, 0), C = (c0, c1), D = d),
@@ -206,16 +197,17 @@ static uint32_t rot_inc(uint32_t mhz)
 }
 
 /* the sample loop's body, float: in (Q15 mono, clamped to +-1.0 in rot_block) to outL and outR (Q15). The geometry (the
- * delays, the FIRs) is the integer part; each tap's FIR, write and read, the filters, the reflections and the shelf are float */
+ * delays, the FIRs) is the integer part; each tap's FIR, write and read, the filters, the reflections and the shelf are float.
+ * The model "122": the horn's geometry on the blocks of 8 samples (the FIR held, the delay ramped), six horn taps, the drum
+ * every sample */
 static inline __attribute__((always_inline)) void rot_body(rot_t *r, const int32_t *in, int32_t *outL, int32_t *outR, uint32_t n,
                                                            uint32_t sh, const int32_t *const *D, const int16_t (*const *F)[5])
 {
-    uint32_t i, ntap = (r->var & ROT_V_TAP4) ? 4u : 6u;
+    uint32_t i, k, j;
     const float *ca = r->cpl[r->hset ? 3 : 0], *cb = r->cpl[r->hset ? 4 : 1];     /* the horn character's two filters */
     const float *cs = r->cpl[2];                                                   /* the drum's high-shelf */
-    int16_t gc[6][5];
     int32_t gt[6];                                                                 /* the horn taps' delay (Q12) */
-    const int16_t *gp[6];                                                          /* the FIR of each tap (gc, or the held one) */
+    const int16_t *gp[6];                                                          /* the FIR of each tap (the held one) */
 
     for (i = 0; i < n; i++) {
         float xx = (float)in[i] * RC_UNIT, x, leak, y, lo, ro;
@@ -224,57 +216,39 @@ static inline __attribute__((always_inline)) void rot_body(rot_t *r, const int32
         uint32_t ang_hf = r->ph_h + r->mic_fw, ang_hb = r->ph_h + r->mic_bw;
         uint32_t ang_d = r->ph_d;
 
-        /* 0) the horn taps' geometry. Every sample; or, with ROT_V_GEOM8 / GEOM4, the FIR is held and the delay ramps
-         * linearly between this block's anchor and the next one, 8 (or 4) samples ahead */
-        if (!(r->var & (ROT_V_GEOM8 | ROT_V_GEOM4))) {
-            r->geo_ok = 0;
-            horn_geom(r, ang_hf, 0, D[0], F[1], sh, gc[0], &gt[0]);
-            horn_geom(r, ang_hb, 1, D[1], F[0], sh, gc[1], &gt[1]);
-            horn_geom(r, ang_hf, 2, D[1], F[0], sh, gc[2], &gt[2]);
-            horn_geom(r, ang_hb, 3, D[0], F[1], sh, gc[3], &gt[3]);
-            if (!(r->var & ROT_V_TAP4)) {
-                horn_geom(r, ang_hf, 4, D[0], F[1], sh, gc[4], &gt[4]);
-                horn_geom(r, ang_hb, 5, D[1], F[0], sh, gc[5], &gt[5]);
-            }
-            for (uint32_t k = 0; k < ntap; k++) gp[k] = gc[k];
-        } else {
-            uint32_t gb_n = (r->var & ROT_V_GEOM4) ? 2u : 3u;      /* the block: 4 or 8 samples */
-            if ((op & ((1u << gb_n) - 1u)) == 0) {                 /* the blocks run on the rotors' sample count */
-                uint32_t k, af = ang_hf + (r->inc_h << gb_n), ab = ang_hb + (r->inc_h << gb_n);
-                if (!r->geo_ok) {                                  /* the first block: the current anchor, computed here */
-                    horn_geom(r, ang_hf, 0, D[0], F[1], sh, r->cA[0], &r->ga[0]);
-                    horn_geom(r, ang_hb, 1, D[1], F[0], sh, r->cA[1], &r->ga[1]);
-                    horn_geom(r, ang_hf, 2, D[1], F[0], sh, r->cA[2], &r->ga[2]);
-                    horn_geom(r, ang_hb, 3, D[0], F[1], sh, r->cA[3], &r->ga[3]);
-                    if (!(r->var & ROT_V_TAP4)) {
-                        horn_geom(r, ang_hf, 4, D[0], F[1], sh, r->cA[4], &r->ga[4]);
-                        horn_geom(r, ang_hb, 5, D[1], F[0], sh, r->cA[5], &r->ga[5]);
-                    }
-                    r->geo_ok = 1;
-                } else {                                           /* the next anchor became the current one */
-                    for (k = 0; k < ntap; k++) {
-                        r->ga[k] = r->gb[k];
-                        for (uint32_t j = 0; j < 5; j++) r->cA[k][j] = r->cB[k][j];
-                    }
-                }
-                horn_geom(r, af, 0, D[0], F[1], sh, r->cB[0], &r->gb[0]);
-                horn_geom(r, ab, 1, D[1], F[0], sh, r->cB[1], &r->gb[1]);
-                horn_geom(r, af, 2, D[1], F[0], sh, r->cB[2], &r->gb[2]);
-                horn_geom(r, ab, 3, D[0], F[1], sh, r->cB[3], &r->gb[3]);
-                if (!(r->var & ROT_V_TAP4)) {
-                    horn_geom(r, af, 4, D[0], F[1], sh, r->cB[4], &r->gb[4]);
-                    horn_geom(r, ab, 5, D[1], F[0], sh, r->cB[5], &r->gb[5]);
-                }
-                for (k = 0; k < ntap; k++) {                       /* the step over the block, and the first sample's delay */
-                    r->sl[k] = (r->gb[k] - r->ga[k]) >> gb_n;
-                    r->cur[k] = r->ga[k] + r->sl[k];
+        /* 0) the horn taps' geometry (FIR and delay): on every 8th sample the anchors move on; the FIR is held and the
+         * delay ramps linearly between this block's anchor and the next one, 8 samples ahead */
+        if ((op & 7u) == 0) {
+            uint32_t af = ang_hf + (r->inc_h << 3), ab = ang_hb + (r->inc_h << 3);
+            if (!r->geo_ok) {                                  /* the first block: the current anchor, computed here */
+                horn_geom(r, ang_hf, 0, D[0], F[1], sh, r->cA[0], &r->ga[0]);
+                horn_geom(r, ang_hb, 1, D[1], F[0], sh, r->cA[1], &r->ga[1]);
+                horn_geom(r, ang_hf, 2, D[1], F[0], sh, r->cA[2], &r->ga[2]);
+                horn_geom(r, ang_hb, 3, D[0], F[1], sh, r->cA[3], &r->ga[3]);
+                horn_geom(r, ang_hf, 4, D[0], F[1], sh, r->cA[4], &r->ga[4]);
+                horn_geom(r, ang_hb, 5, D[1], F[0], sh, r->cA[5], &r->ga[5]);
+                r->geo_ok = 1;
+            } else {                                           /* the next anchor became the current one */
+                for (k = 0; k < 6; k++) {
+                    r->ga[k] = r->gb[k];
+                    for (j = 0; j < 5; j++) r->cA[k][j] = r->cB[k][j];
                 }
             }
-            for (uint32_t k = 0; k < ntap; k++) {
-                gt[k] = r->cur[k];
-                r->cur[k] += r->sl[k];
-                gp[k] = r->cA[k];
+            horn_geom(r, af, 0, D[0], F[1], sh, r->cB[0], &r->gb[0]);
+            horn_geom(r, ab, 1, D[1], F[0], sh, r->cB[1], &r->gb[1]);
+            horn_geom(r, af, 2, D[1], F[0], sh, r->cB[2], &r->gb[2]);
+            horn_geom(r, ab, 3, D[0], F[1], sh, r->cB[3], &r->gb[3]);
+            horn_geom(r, af, 4, D[0], F[1], sh, r->cB[4], &r->gb[4]);
+            horn_geom(r, ab, 5, D[1], F[0], sh, r->cB[5], &r->gb[5]);
+            for (k = 0; k < 6; k++) {                          /* the step over the block, and the first sample's delay */
+                r->sl[k] = (r->gb[k] - r->ga[k]) >> 3;
+                r->cur[k] = r->ga[k] + r->sl[k];
             }
+        }
+        for (k = 0; k < 6; k++) {
+            gt[k] = r->cur[k];
+            r->cur[k] += r->sl[k];
+            gp[k] = r->cA[k];
         }
 
         /* 1) the horn's filters A and B, and the leakage (of the filtered input) */
@@ -291,23 +265,18 @@ static inline __attribute__((always_inline)) void rot_body(rot_t *r, const int32
         horn_tap(x, r->hh[1], r->HL, gp[2], gt[2], op);
         horn_tap(x, r->hh[1], r->HR, gp[3], gt[3], op);
         r->hh[1][3] = r->hh[1][2]; r->hh[1][2] = r->hh[1][1]; r->hh[1][1] = r->hh[1][0]; r->hh[1][0] = x;
-        if (!(r->var & ROT_V_TAP4)) {                               /* ROT_V_TAP4 leaves this last pair out */
-            x = rot_refl(&r->rf[1], x);
-            horn_tap(x, r->hh[2], r->HL, gp[4], gt[4], op);
-            horn_tap(x, r->hh[2], r->HR, gp[5], gt[5], op);
-            r->hh[2][3] = r->hh[2][2]; r->hh[2][2] = r->hh[2][1]; r->hh[2][1] = r->hh[2][0]; r->hh[2][0] = x;
-        }
+        x = rot_refl(&r->rf[1], x);
+        horn_tap(x, r->hh[2], r->HL, gp[4], gt[4], op);
+        horn_tap(x, r->hh[2], r->HR, gp[5], gt[5], op);
+        r->hh[2][3] = r->hh[2][2]; r->hh[2][2] = r->hh[2][1]; r->hh[2][1] = r->hh[2][0]; r->hh[2][0] = x;
 
         /* 3) the drum: the unfiltered input, the same two reflections, then its high-shelf per mic */
-        if (!(r->var & ROT_V_DRUM4) || (i & 3u) == 0)              /* the six drum displacements: every sample, or every 4 (ROT_V_DRUM4) */
-        {
-            r->dc[0] = drum_disp(ang_d, 0, D[2], sh);
-            r->dc[1] = drum_disp(ang_d, 1, D[3], sh);
-            r->dc[2] = drum_disp(ang_d, 2, D[3], sh);
-            r->dc[3] = drum_disp(ang_d, 3, D[2], sh);
-            r->dc[4] = drum_disp(ang_d, 4, D[2], sh);
-            r->dc[5] = drum_disp(ang_d, 5, D[3], sh);
-        }
+        r->dc[0] = drum_disp(ang_d, 0, D[2], sh);
+        r->dc[1] = drum_disp(ang_d, 1, D[3], sh);
+        r->dc[2] = drum_disp(ang_d, 2, D[3], sh);
+        r->dc[3] = drum_disp(ang_d, 3, D[2], sh);
+        r->dc[4] = drum_disp(ang_d, 4, D[2], sh);
+        r->dc[5] = drum_disp(ang_d, 5, D[3], sh);
         drum_tap(r, 0, r->dc[0], xx, r->DL);
         drum_tap(r, 1, r->dc[1], xx, r->DR);
         x = rot_refl(&r->rf[2], xx);
@@ -332,11 +301,6 @@ static inline __attribute__((always_inline)) void rot_body(rot_t *r, const int32
         r->ph_h += r->inc_h;
         r->ph_d += r->inc_d;
     }
-    if (r->var)                                                    /* the variants: their level matches CLASSIC's (r->vg) */
-        for (i = 0; i < n; i++) {
-            outL[i] = (int32_t)((float)outL[i] * r->vg);
-            outR[i] = (int32_t)((float)outR[i] * r->vg);
-        }
 }
 
 /* the sample loop: setBfree's 1024 angles (the table's shift 4) */
@@ -361,18 +325,6 @@ static void rot_block(rot_t *r, const int32_t *in, int32_t *outL, int32_t *outR,
     rot_samples(r, in, outL, outR, n);
 }
 
-/* the models (the patch byte OP_ROT_MODEL): 0 CLASSIC (setBfree's whirl.c), 1 CLASSIC 2 (the horn's geometry every 8
- * samples), 2 CLASSIC 3 (four horn taps), 3 CLASSIC 4 (the drum every 4 samples and four horn taps), 4 CLASSIC 5 (the
- * horn's geometry every 4 samples). The variants change at once: the classic states carry over. Their levels match
- * CLASSIC's in dB (ROT_VG). The gains are the integer ROT_VG (Q24) as floats: rotary_test checks them against the level. */
-static const uint8_t ROT_VAR[5] = {0u, ROT_V_GEOM8, ROT_V_TAP4, ROT_V_DRUM4 | ROT_V_TAP4, ROT_V_GEOM4};
-static const int32_t ROT_VG[5] = {1 << 24, 1 << 24, 16944154, 16928555, 1 << 24};   /* CLASSIC 3: +0.09 dB; CLASSIC 4: +0.078 dB */
-static void rotary_model(rot_t *r, uint32_t model)
-{
-    r->var = ROT_VAR[model];
-    r->vg = (float)ROT_VG[model] * (1.0f / 16777216.0f);
-}
-
 static void rot_init(rot_t *r)
 {
     uint32_t i, k, j;
@@ -383,7 +335,6 @@ static void rot_init(rot_t *r)
     for (k = 0; k < ROT_CPL_NSET; k++)
         for (j = 0; j < 5; j++)
             r->cpl[k][j] = (float)ROT_CPL[k][j] * (1.0f / 16777216.0f);
-    r->vg = 1.0f;
     r->k_ha = rot_k(1500000u);          /* hornAcc 1.5 s (setBfree's 0.161 s) */
     r->k_hd = rot_k(3000000u);          /* hornDec 3.0 s (setBfree's 0.321 s) */
     r->k_da = rot_k(4127000u);          /* drumAcc 4.127 s */

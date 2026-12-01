@@ -741,7 +741,7 @@ static void bench_cell(char *b, uint32_t k)
 }
 static void scr_bench(void)
 {
-    static const char *const BN_LB[BENCH_KERNELS] = {"WHEELS INT", "WHEELS FLOAT", "FIR INT", "FIR FLOAT", "TUBE INT", "EXTREME FLOAT", "ORGAN FLOAT", "ROTARY FLOAT", "PLAYING XT+SC", "ROT CLASSIC 5", "PLAY XT ONLY", "PLAY SC ONLY", "PLAY 25 KEYS", "STATIC XT+SC"};
+    static const char *const BN_LB[BENCH_KERNELS] = {"WHEELS INT", "WHEELS FLOAT", "FIR INT", "FIR FLOAT", "TUBE INT", "EXTREME FLOAT", "ORGAN FLOAT", "ROTARY FLOAT", "PLAYING XT+SC", "ROT 122", "PLAY XT ONLY", "PLAY SC ONLY", "PLAY 25 KEYS", "STATIC XT+SC"};
     char b[24];
     uint32_t k;
     header("BENCHMARK", "");
@@ -1134,7 +1134,6 @@ typedef struct {
 } oa_val_t;
 
 static void oa_vt(oa_val_t *v, const char *s) { str_cpy(v->t, s, 16); }
-static const char *const ROT_MODEL_NAME[5] = {"CLASSIC", "CLASSIC 2", "CLASSIC 3", "CLASSIC 4", "CLASSIC 5"};
 static void oa_vnum(oa_val_t *v, int32_t x, int32_t dec, const char *unit)   /* x with dec decimals, then the unit */
 {
     fmt_fix(v->t, x, (uint32_t)dec);
@@ -1281,11 +1280,12 @@ static void oa_val(uint32_t pg, uint32_t r, oa_val_t *v)
         if (r == 0u)
             oa_vsw(v, OP_ROT, "OFF", "ON");
         else if (r == 1u) {
-            oa_vt(v, ROT_MODEL_NAME[org_patch[OP_ROT_MODEL] % 5u]);
+            oa_vt(v, "122");                    /* the only model (since 0.13) */
             v->on = org_patch[OP_ROT] != 0;
-        } else if (r == 2u)
+        } else if (r == 2u) {
             oa_vsw(v, OP_ROT_HORN, "NORMAL", "SHARP");
-        else if (r == 3u) {
+            v->on = 1;                          /* both horns in the same colour (owner) */
+        } else if (r == 3u) {
             i = oa_u(OP_ROT_SPEED, 2u);
             oa_vt(v, ROT_SPD[i]);
             v->on = i != 0;
@@ -1430,7 +1430,7 @@ static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
         if (r == 0u)
             org_set(OP_ROT, on);
         else if (r == 1u)
-            org_set(OP_ROT_MODEL, (uint32_t)clamp(oa_u(OP_ROT_MODEL, 4u) + d, 0, 4));   /* CLASSIC, CLASSIC 2 .. CLASSIC 5 */
+            ;                                   /* the model is 122, the only one (since 0.13): nothing to turn */
         else if (r == 2u)
             org_set(OP_ROT_HORN, on);
         else if (r == 3u)

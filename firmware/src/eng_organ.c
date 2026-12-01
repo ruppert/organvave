@@ -648,7 +648,7 @@ enum {
     OP_PERC_SEL = 32,           /* the harmonic: 0 the 4' (second), 1 the 2 2/3' (third) */
     OP_VIB = 33,                /* scanner: 0 off, 1..3 VIB1..3, 4..6 CHO1..3 */
     OP_ROT = 34,                /* rotary speaker (version 0.3.0; 0 in older patches): 0 off, 1 on */
-    OP_ROT_MODEL = 35,          /* 0 CLASSIC (setBfree's whirl.c), 1 CLASSIC 2 (the horn's geometry every 8 samples), 2 CLASSIC 3 (four horn taps), 3 CLASSIC 4 (the drum every 4 samples and four horn taps), 4 CLASSIC 5 (the horn's geometry every 4) */
+    OP_ROT_MODEL = 35,          /* since 0.13 not read: the rotary is always "122" (CLASSIC 2). The stored values 0..4 keep their numbers */
     OP_ROT_SPEED = 36,          /* 0 STOP, 1 SLOW (chorale), 2 FAST (tremolo) */
     OP_ROT_HORN = 37,           /* the horn's character: 0 normal, 1 sharp */
     OP_ROT_MIC = 38,            /* the mics' angle (the stereo width): 0 wide (180 degrees) .. 6 mono (0), 30 degrees a step */

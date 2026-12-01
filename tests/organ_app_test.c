@@ -547,18 +547,12 @@ int main(int argc, char **argv)
         turn(EN_K1, -1);
         bad += check("ROTARY: KNOB 1 counter-clockwise switches it off", org_patch[OP_ROT] == 0);
         turn(EN_K1, 1);
-        turn(EN_K2, 1);
-        bad += check("  .. KNOB 2: CLASSIC 2", org_patch[OP_ROT_MODEL] == 1);
-        turn(EN_K2, 1);
-        bad += check("  .. KNOB 2 again: CLASSIC 3", org_patch[OP_ROT_MODEL] == 2);
-        turn(EN_K2, 1);
-        bad += check("  .. KNOB 2 again: CLASSIC 4", org_patch[OP_ROT_MODEL] == 3);
-        turn(EN_K2, 1);
-        bad += check("  .. KNOB 2 again: CLASSIC 5", org_patch[OP_ROT_MODEL] == 4);
-        turn(EN_K2, 1);
-        bad += check("  .. KNOB 2 at the end: stays CLASSIC 5", org_patch[OP_ROT_MODEL] == 4);
-        turn(EN_K2, -5);
-        bad += check("  .. KNOB 2 back to CLASSIC", org_patch[OP_ROT_MODEL] == 0);
+        {   /* the model is 122, the only one (since 0.13): KNOB 2 turns nothing, and the stored byte is not read */
+            uint32_t m0 = org_patch[OP_ROT_MODEL];
+            turn(EN_K2, 1);
+            turn(EN_K2, -5);
+            bad += check("  .. KNOB 2 turns nothing: the model stays as stored (122)", org_patch[OP_ROT_MODEL] == m0);
+        }
         turn(EN_K3, 1);
         bad += check("  .. KNOB 3: the sharp horn", org_patch[OP_ROT_HORN] == 1);
         org_set(OP_ROT_SPEED, 1);

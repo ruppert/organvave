@@ -242,7 +242,10 @@ measured at the output 4.10 s up (parameter 4.127), 1.48 s down (1.371). The dru
 (-331 .. +28 cents at 150 Hz, fast); the literature calls the drum mostly AM: noted, to revisit with measurements. The
 horn's angle coefficients in setBfree were read off a figure, not measured.
 
-### The CLASSIC models (0.9.23)
+### The CLASSIC models (0.9.23; one model since 0.13)
+
+Since the unreleased change after 0.12.0 the rotary has one model, "122" (CLASSIC 2: the horn's geometry every 8 samples, six horn taps, the drum every sample). The other models (CLASSIC, CLASSIC 3, 4 and 5) are removed; the description below is kept for the history.
+
 
 LIGHT was removed in 0.9.23 (and the 256-angle model). The rotary's models are all the CLASSIC engine (setBfree's
 `whirl.c`, the tables at 1024 angles) with a variant: CLASSIC 2 (the horn's FIR and delay every 8 samples, ramped), CLASSIC 3
