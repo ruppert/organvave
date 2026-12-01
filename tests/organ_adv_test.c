@@ -389,9 +389,9 @@ static void params(void)
             const org_adv_t *a = org_adv_of(i);
             ok &= a != 0 && v[i] == a->n - 1u && org_bi(i, org_ci(i, 5u % a->n)) == 5u % a->n && org_ci(i, 0) == a->d;
         }
-        for (i = OP_DRV_BASS + 1; i < ORG_PSIZE; i++)        /* (0.9.44: 90..92 are the drive's tone stack, 0..10) */
+        for (i = OP_ROT_MICD + 1; i < ORG_PSIZE; i++)        /* (0.13: 93 is the mic distance, 0..1; 94..95 reserved) */
             ok &= v[i] == 0;
-        ok &= v[OP_DRV_TREB] == 10 && v[OP_DRV_MID] == 10 && v[OP_DRV_BASS] == 10 && v[OP_DRV_TONE] == 0;
+        ok &= v[OP_DRV_TREB] == 10 && v[OP_DRV_MID] == 10 && v[OP_DRV_BASS] == 10 && v[OP_DRV_TONE] == 0 && v[OP_ROT_MICD] == 1;
         check("every ADVANCED EDIT byte: its range is N - 1, byte 0 is the default index, the coding round-trips; the reserved bytes are 0", ok);
     }
 }

@@ -24,9 +24,9 @@
 #include "eng_rotary_tables.h"
 
 /* ROT_RAM (the firmware): the displacement tables (16 KB) are copied to SRAM at boot (rot_load_tables), in .bss (not
- * .pool: the POOL region is full, the SRAM has room). The FIRs (20 KB) stay in flash: neither fits in SRAM beside them,
- * and the FIR is read per tap at the angle's nearest 16384th (held per block in CLASSIC 2 .. 5). The host test reads the
- * constants */
+ * .pool: the pool is the main loop's). The FIRs (20 KB) and the CLOSE mic's tables (36 KB) stay in flash: they do not fit
+ * in SRAM beside them, and the FIR is read per tap at the angle's nearest 16384th (held per block). The host test reads
+ * the constants */
 #ifdef ROT_RAM
 static int32_t rot_disp_ram[4][ROT_NA];
 #define RT_DISP rot_disp_ram
@@ -57,6 +57,7 @@ typedef struct {
     int32_t rem_h, rem_d;              /* the ramps' carried fractions (Q30) */
     int8_t acdc_h, acdc_d;             /* +1 accelerating, -1 decelerating, 0 holding (setBfree's hornAcDc) */
     uint32_t mic_fw, mic_bw;           /* the mic angles' offsets (setBfree's micAngle * 0.25, and 1 - that), phase */
+    uint32_t mclose;                   /* the mic distance: 0 NORMAL (42 cm, the SRAM tables), 1 CLOSE (21 cm, half: the flash tables) */
     uint32_t hset;                     /* the horn character: 0 default, 1 sharp (whirl-sharp.cfg: ROT_CPL sets 3 and 4 for 0 and 1) */
     float hl, leak;                    /* the horn level and the leakage (units) */
     float cpl[ROT_CPL_NSET][5];        /* the five coupled-form filters, units: ROT_CPL / 2^24 (s, w, c0, c1, d) */
@@ -303,12 +304,21 @@ static inline __attribute__((always_inline)) void rot_body(rot_t *r, const int32
     }
 }
 
-/* the sample loop: setBfree's 1024 angles (the table's shift 4) */
+/* the sample loop: setBfree's 1024 angles (the table's shift 4); the mic distance picks the tables (NORMAL in SRAM, CLOSE
+ * in flash, the FIRs of both in flash as before) */
 static void rot_samples(rot_t *r, const int32_t *in, int32_t *outL, int32_t *outR, uint32_t n)
 {
-    const int32_t *D[4] = {RT_DISP[0], RT_DISP[1], RT_DISP[2], RT_DISP[3]};
-    const int16_t (*F[2])[5] = {RT_FIR[0], RT_FIR[1]};
-    rot_body(r, in, outL, outR, n, 4u, D, F);
+    if (r->mclose) {
+        const int32_t *D[4] = {ROT_DISP_CLOSE[0], ROT_DISP_CLOSE[1], ROT_DISP_CLOSE[2], ROT_DISP_CLOSE[3]};
+        const int16_t (*F[2])[5] = {ROT_FIR_CLOSE[0], ROT_FIR_CLOSE[1]};
+        rot_body(r, in, outL, outR, n, 4u, D, F);
+        return;
+    }
+    {
+        const int32_t *D[4] = {RT_DISP[0], RT_DISP[1], RT_DISP[2], RT_DISP[3]};
+        const int16_t (*F[2])[5] = {RT_FIR[0], RT_FIR[1]};
+        rot_body(r, in, outL, outR, n, 4u, D, F);
+    }
 }
 
 /* the speeds for this block (setBfree: once per call of whirlProc2, before its sample loop) */
@@ -360,6 +370,12 @@ static void rot_mic(rot_t *r, uint32_t deg)
     uint32_t ma = 65536u - (deg > 180u ? 180u : deg) * 65536u / 180u;   /* micAngle, Q16 */
     r->mic_fw = ma << 14;
     r->mic_bw = (uint32_t)0 - (ma << 14);
+}
+
+/* the mic distance (setBfree's whirl.mic.distance): 0 NORMAL, 1 CLOSE. The tables switch with the next block */
+static void rot_mic_dist(rot_t *r, uint32_t close)
+{
+    r->mclose = close ? 1u : 0u;
 }
 
 static void rot_load_tables(void)

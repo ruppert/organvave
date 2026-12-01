@@ -115,11 +115,14 @@
       </label>
     </div>
     <div class="set row">
-      <label>Width
+      <label>Mic angle
         <select id="rmic">
           <option value="0">Wide (180°)</option><option value="1">150°</option><option value="2">120°</option>
           <option value="3">90°</option><option value="4">60°</option><option value="5">30°</option><option value="6">Narrow (0°)</option>
         </select>
+      </label>
+      <label>Mic distance
+        <select id="rmicd"><option value="0">Normal (42 cm)</option><option value="1">Close (21 cm)</option></select>
       </label>
       <label>Horn level
         <input type="range" id="rbal" min="0" max="8" step="1"> <output id="rbalo"></output>
@@ -201,7 +204,7 @@
 const CMD = { INFO: 1, ORG_GET: 85, ORG_PUT: 86 };
 const ORG_PSIZE = 96, ORG_PSIZE_OLD = 64, OP_LB = 9, OP_PB = 18, OP_TEMP = 27, OP_XTALK = 28, OP_PERC = 29, OP_PERC_SOFT = 30,
       OP_PERC_FAST = 31, OP_PERC_SEL = 32, OP_VIB = 33, OP_VIB_UP = 86, OP_VIB_LO = 87, OP_VIB_ROUTE = 88, OP_ROT = 34, OP_ROT_MODEL = 35, OP_ROT_SPEED = 36,
-      OP_ROT_HORN = 37, OP_ROT_MIC = 38, OP_ROT_BAL = 39, OP_DRV = 40, OP_DRV_GAIN = 41, OP_EQ = 43, OP_EQ_LOW = 44, OP_EQ_MID = 45, OP_EQ_FREQ = 46, OP_EQ_HIGH = 47,
+      OP_ROT_HORN = 37, OP_ROT_MIC = 38, OP_ROT_BAL = 39, OP_ROT_MICD = 93, OP_DRV = 40, OP_DRV_GAIN = 41, OP_EQ = 43, OP_EQ_LOW = 44, OP_EQ_MID = 45, OP_EQ_FREQ = 46, OP_EQ_HIGH = 47,
       OP_DRV_TYPE = 48, OP_DRV_TONE = 49, OP_DRV_OUT = 50, OP_ROT_HSLOW = 51, OP_ROT_HFAST = 52, OP_ROT_DSLOW = 53, OP_ROT_DFAST = 54,
       OP_ROT_HRAMP = 55, OP_ROT_DRAMP = 56, OP_TUNING = 57, OP_SC_V3 = 81, OP_SPLIT_PT = 83, OP_CLICK_GAIN = 84, OP_REL_GAIN = 85, PUT_MAX = 48,
       OP_DRV_TREB = 90, OP_DRV_MID = 91, OP_DRV_BASS = 92;   // 0.9.44: the drive's tone stack, -5 .. +5 (c11), in place of TONE (49, now 0)
@@ -449,6 +452,7 @@ function showPatch() {
   $("rspeed").value = String(patch[OP_ROT_SPEED] ?? 0);
   $("rhorn").value = String(patch[OP_ROT_HORN] ?? 0);
   $("rmic").value = String(patch[OP_ROT_MIC] ?? 0);
+  $("rmicd").value = String(patch[OP_ROT_MICD] ?? 0);
   $("rbal").value = patch[OP_ROT_BAL] ?? 0; $("rbalo").textContent = balText(patch[OP_ROT_BAL] ?? 0);
   $("dgain").value = patch[OP_DRV_GAIN] ?? 0; $("dgaino").textContent = gainText(patch[OP_DRV_GAIN] ?? 0);
   { const t = patch[OP_DRV_TYPE] ?? 2; $("dtype").value = t >= 3 && t <= 8 ? String(t) : "2"; }   // 0.11.0: bytes 2 .. 8 (8 EXTREME); 0, 1 (removed types) and others play as Tube Drive
@@ -497,6 +501,7 @@ function fromControls() {
   patch[OP_ROT_SPEED] = Number($("rspeed").value);
   patch[OP_ROT_HORN] = Number($("rhorn").value);
   patch[OP_ROT_MIC] = Number($("rmic").value);
+  patch[OP_ROT_MICD] = Number($("rmicd").value);
   patch[OP_ROT_BAL] = Number($("rbal").value);
   patch[OP_DRV_GAIN] = Number($("dgain").value);
   patch[OP_DRV_TYPE] = Number($("dtype").value);
@@ -543,7 +548,7 @@ $("send").onclick = sendPatch;
 $("source").onchange = readPatch;
 $("temp").onchange = () => { fromControls(); };
 $("xtalk").onchange = () => { fromControls(); };
-for (const id of ["perc", "psoft", "pfast", "psel", "vib", "vibUp", "vibLo", "rot", "rmodel", "rspeed", "rhorn", "rmic", "dtype", "eqfreq"]) $(id).onchange = () => { fromControls(); };
+for (const id of ["perc", "psoft", "pfast", "psel", "vib", "vibUp", "vibLo", "rot", "rmodel", "rspeed", "rhorn", "rmic", "rmicd", "dtype", "eqfreq"]) $(id).onchange = () => { fromControls(); };
 for (const id of ["rbal", "dgain", "dtreb", "dmid", "dbass", "dout", "rhs", "rhf", "rds", "rdf", "rhr", "rdr", "eqlow", "eqmid", "eqhigh"]) $(id).oninput = () => { fromControls(); };
 if (!navigator.requestMIDIAccess) say("This browser has no Web MIDI. Use Chrome or Edge.", "bad");
 </script>

@@ -55,6 +55,8 @@ int main(int argc, char **argv)
     }
     w = allocWhirl();
     initValues(w);
+    if (getenv("WHIRL_MIC_DIST"))                      /* the mic's distance to the origin, cm (setBfree's whirl.mic.distance) */
+        w->micDistCm = atof(getenv("WHIRL_MIC_DIST"));
     w->SampleRateD = 44100.0;
     computeOffsets(w);
     initTables(w);

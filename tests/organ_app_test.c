@@ -535,25 +535,33 @@ int main(int argc, char **argv)
         bad += check("  .. KNOB 4: FAST", org_patch[OP_ROT_SPEED] == 2);
         turn(EN_K4, 1);
         bad += check("  .. KNOB 4 stops at FAST", org_patch[OP_ROT_SPEED] == 2);
-        bad += check("  .. twelve rows: the list scrolls", OA_NR[3] == 12 && oa_row[3] == 0 && oa_top[3] == 0);
+        bad += check("  .. thirteen rows: the list scrolls", OA_NR[3] == 13 && oa_row[3] == 0 && oa_top[3] == 0);
         for (i = 0; i < 4u; i++)
             turn(EN_SELECT, 1);
-        bad += check("  .. SELECT picks the fifth row: the width", oa_row[3] == 4);
+        bad += check("  .. SELECT picks the fifth row: the mic angle", oa_row[3] == 4);
         turn(EN_ALGO, -1);
         bad += check("  .. ALGORITHM counter-clockwise narrows the image", org_patch[OP_ROT_MIC] == 1);
         for (i = 0; i < 8u; i++)
             turn(EN_ALGO, -1);
         bad += check("  .. and stops at mono", org_patch[OP_ROT_MIC] == 6);
         turn(EN_SELECT, 1);
+        bad += check("  .. SELECT picks the sixth row: the mic distance (0.13)", oa_row[3] == 5 && org_patch[OP_ROT_MICD] == 0);
+        turn(EN_ALGO, 1);
+        bad += check("  .. ALGORITHM clockwise: CLOSE (21 cm), byte 1", org_patch[OP_ROT_MICD] == 1);
+        turn(EN_ALGO, -1);
+        bad += check("  .. and back to NORMAL, which stops there", org_patch[OP_ROT_MICD] == 0);
+        turn(EN_ALGO, -1);
+        bad += check("  .. (NORMAL is the bottom: counter-clockwise stays)", org_patch[OP_ROT_MICD] == 0);
+        turn(EN_SELECT, 1);
         org_set(OP_ROT_BAL, 4);
         turn(EN_ALGO, -1);
-        bad += check("  .. SELECT then ALGORITHM: the horn level", oa_row[3] == 5 && org_patch[OP_ROT_BAL] == 3);
+        bad += check("  .. SELECT then ALGORITHM: the horn level", oa_row[3] == 6 && org_patch[OP_ROT_BAL] == 3);
         {   /* the Leslie's own parameters: the speeds and the ramps, nine steps each, the byte 0 the default */
             static const uint8_t OPS[6] = {OP_ROT_HSLOW, OP_ROT_HFAST, OP_ROT_DSLOW, OP_ROT_DFAST, OP_ROT_HRAMP, OP_ROT_DRAMP};
             uint32_t j;
             for (j = 0; j < 6u; j++) {
                 turn(EN_SELECT, 1);
-                bad += check("  .. SELECT picks the next Leslie parameter", oa_row[3] == 6u + j);
+                bad += check("  .. SELECT picks the next Leslie parameter", oa_row[3] == 7u + j);
                 bad += check("  .. it starts at the default (byte 0)", org_patch[OPS[j]] == 0);
                 turn(EN_ALGO, 1);
                 bad += check("  .. one step up (byte 1, index 5)", org_patch[OPS[j]] == 1 && org_c9(org_patch[OPS[j]]) == 5);
@@ -567,7 +575,7 @@ int main(int argc, char **argv)
             bad += check("  .. the list scrolled to keep the pick in view", oa_top[3] + OA_VIS > oa_row[3] && oa_top[3] <= oa_row[3] && oa_top[3] > 0);
             turn(EN_SELECT, 1);
             (void)frame_hash();
-            bad += check("  .. past the last row it stays on it (the list does not wrap)", oa_row[3] == 11 && oa_top[3] == 12 - OA_VIS);
+            bad += check("  .. past the last row it stays on it (the list does not wrap)", oa_row[3] == 12 && oa_top[3] == 13 - OA_VIS);
         }
         bad += check("  .. a different picture from the first", frame_hash() != h_r);
         press(B_FX);

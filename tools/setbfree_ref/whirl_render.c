@@ -9,7 +9,7 @@
  * interleaved L R. The rotors start at rest and their targets are HORN_RPM / DRUM_RPM (0 = stopped); the speeds
  * follow setBfree's exponential law, blocks of 32 samples (the firmware's CTL). ACC_* overrides the acceleration
  * time constants in seconds (default: setBfree's 0.161 s horn, 4.127 s drum; the deceleration is left at its default).
- * Environment: WHIRL_MIC the horn mic angle in degrees (0..180, default 180); CONST the rotors turn at their targets from the first sample. Built with tools/setbfree_ref/build.sh (the same stubs as whirl_tables.c). */
+ * Environment: WHIRL_MIC the horn mic angle in degrees (0..180, default 180); WHIRL_MIC_DIST the mics' distance in cm (default 42); CONST the rotors turn at their targets from the first sample. Built with tools/setbfree_ref/build.sh (the same stubs as whirl_tables.c). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,6 +68,8 @@ int main(int argc, char **argv)
     }
     if (getenv("WHIRL_MIC"))                           /* the horn mic angle in degrees (setBfree's whirl.horn.mic.angle) */
         w->micAngle = 1.0 - atof(getenv("WHIRL_MIC")) / 180.0;
+    if (getenv("WHIRL_MIC_DIST"))                      /* the mics' distance in cm (setBfree's whirl.mic.distance) */
+        w->micDistCm = atof(getenv("WHIRL_MIC_DIST"));
     initialize(w);
     if (getenv("CONST")) {                             /* constant speeds from the first sample (no ramp) */
         w->hornIncr = hrpm / (60.0 * w->SampleRateD); w->hornAcDc = 0;

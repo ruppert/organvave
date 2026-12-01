@@ -1066,12 +1066,12 @@ static int32_t send_step(int32_t v, int32_t s) { return send_val(clamp(send_pct(
  * and the knobs 1 to 4 go straight to the first four rows. A list longer than the screen scrolls with the pick. The rows of a page
  * are what oa_val shows and oa_adj1 changes (one detent). */
 #define OA_VIS 8u                                       /* rows on the screen (AF_M, 24 px apart: 34 .. 202, down to the foot rule) */
-static const uint8_t OA_NR[9] = {0, 0, 5, 12, 6, 4, 6, 4, 30};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
+static const uint8_t OA_NR[9] = {0, 0, 5, 13, 6, 4, 6, 4, 30};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
 static const char *const OA_LB[9][30] = {
     {0},
     {0},
     {"PERCUSSION", "VOLUME", "DECAY", "HARMONIC", "VIBRATO"},
-    {"ROTARY", "MODEL", "HORN", "SPEED", "WIDTH", "HORN LEVEL", "HORN SLOW", "HORN FAST", "DRUM SLOW", "DRUM FAST", "HORN RAMP", "DRUM RAMP"},
+    {"ROTARY", "MODEL", "HORN", "SPEED", "MIC ANGLE", "MIC DISTANCE", "HORN LEVEL", "HORN SLOW", "HORN FAST", "DRUM SLOW", "DRUM FAST", "HORN RAMP", "DRUM RAMP"},
     {"TYPE", "GAIN", "TREBLE", "MIDDLE", "BASS", "OUTPUT"},
     {"SEND", "TYPE", "SIZE", "TONE"},
     {"SEND", "TYPE", "TIME", "FEEDBACK", "COLOUR", "MIX"},
@@ -1262,20 +1262,22 @@ static void oa_val(uint32_t pg, uint32_t r, oa_val_t *v)
             v->mv = (int8_t)(6 - i);
             v->on = 1;
         } else if (r == 5u) {
+            oa_vsw(v, OP_ROT_MICD, "NORMAL", "CLOSE");      /* (0.13: the mics at 42 cm, or half that) */
+        } else if (r == 6u) {
             i = oa_u(OP_ROT_BAL, 8u);
             oa_vdb(v, (i - 4) * 15);
             v->mn = 9;
             v->mv = (int8_t)i;
             v->on = 1;
-        } else if (r == 6u)
+        } else if (r == 7u)
             oa_vspeed(v, OP_ROT_HSLOW, 672u);
-        else if (r == 7u)
-            oa_vspeed(v, OP_ROT_HFAST, 6500u);
         else if (r == 8u)
-            oa_vspeed(v, OP_ROT_DSLOW, 600u);
+            oa_vspeed(v, OP_ROT_HFAST, 6500u);
         else if (r == 9u)
-            oa_vspeed(v, OP_ROT_DFAST, 5955u);
+            oa_vspeed(v, OP_ROT_DSLOW, 600u);
         else if (r == 10u)
+            oa_vspeed(v, OP_ROT_DFAST, 5955u);
+        else if (r == 11u)
             oa_vramp(v, OP_ROT_HRAMP, 1500000u, 1);
         else
             oa_vramp(v, OP_ROT_DRAMP, 4127000u, 0);
@@ -1404,9 +1406,11 @@ static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
         else if (r == 4u)
             org_set(OP_ROT_MIC, (uint32_t)clamp(oa_u(OP_ROT_MIC, 6u) - d, 0, 6));      /* (clockwise: wider) */
         else if (r == 5u)
+            org_set(OP_ROT_MICD, on);
+        else if (r == 6u)
             org_set(OP_ROT_BAL, (uint32_t)clamp(oa_u(OP_ROT_BAL, 8u) + d, 0, 8));
         else
-            oa_c9(OP_ROT_HSLOW + r - 6u, d);
+            oa_c9(OP_ROT_HSLOW + r - 7u, d);
     } else if (pg == 4u) {
         if (r == 0u)
             org_set(OP_DRV_TYPE, 2u + (uint32_t)clamp((int32_t)dr_type_of(org_patch[OP_DRV_TYPE]) + d, 0, DR_NAMES - 1));   /* the bytes 2 .. 8 (0.11.0) */
@@ -1799,7 +1803,7 @@ static void scr_drawbars(void)
 /* the control's name (a patch byte): the drawbars of the manuals, the pages' labels */
 static const char *const OA_CN[57] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    "PERCUSSION", "PERC SOFT", "PERC DECAY", "PERC HARMONIC", "VIBRATO", "ROTARY", "ROTARY MODEL", "ROTARY SPEED", "HORN", "ROTARY WIDTH",
+    "PERCUSSION", "PERC SOFT", "PERC DECAY", "PERC HARMONIC", "VIBRATO", "ROTARY", "ROTARY MODEL", "ROTARY SPEED", "HORN", "MIC ANGLE",
     "HORN LEVEL", "DRIVE", "DRIVE GAIN", 0, "EQ", "EQ LOW", "EQ MID", "EQ MID FREQ", "EQ HIGH", "DRIVE TYPE", "DRIVE TREBLE", "DRIVE OUTPUT",
     "HORN SLOW", "HORN FAST", "DRUM SLOW", "DRUM FAST", "HORN RAMP", "DRUM RAMP",
 };

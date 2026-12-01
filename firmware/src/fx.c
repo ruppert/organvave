@@ -1102,6 +1102,7 @@ static void fx_organ_apply(void)
     }
     rot_st.hset = org_patch[OP_ROT_HORN];
     rot_mic(&rot_st, 180u - 30u * org_patch[OP_ROT_MIC]);
+    rot_mic_dist(&rot_st, org_patch[OP_ROT_MICD]);     /* (0.13: 0 NORMAL, 1 CLOSE) */
     rot_st.hl = (float)ROT_BAL_HL[org_patch[OP_ROT_BAL] % 9u] * (1.0f / 16384.0f);   /* the horn level, Q14 in the table, units in the float engine */
     g = org_patch[OP_DRV_GAIN] > 100u ? 100u : org_patch[OP_DRV_GAIN];   /* 0.9.25: tenths, 0 bypasses the drive, more saturates */
     if (dr_st.type != (int32_t)dr_type_of(org_patch[OP_DRV_TYPE]))
