@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
-     OrganVave's patch editor (0.5.0): the organ's drawbars, tuning and crosstalk over USB MIDI, with the protocol of
+     OrganVave's patch editor (0.5.0): the organ's drawbars and tuning over USB MIDI, with the protocol of
      web/EDITOR_PROTOCOL.md "Organ patch (85-86)". Standalone: no library; open it from the site's editor/ folder. -->
 <html lang="en">
 <head>
@@ -66,7 +66,7 @@
       <button id="read" disabled>Read</button>
       <button id="send" class="go" disabled>Send to instrument</button>
     </div>
-    <p class="note">Reading a factory patch copies it here; "Send to instrument" writes the drawbars, tuning and crosstalk into the
+    <p class="note">Reading a factory patch copies it here; "Send to instrument" writes the drawbars and tuning into the
       instrument's live patch. It does not save anything to flash: a user preset keeps its patch when you store it on the device.</p>
 
     <div class="set"><h3>Upper manual</h3><div class="bars" id="upper"></div></div>
@@ -79,7 +79,6 @@
           <option value="0">Gear 60 Hz</option><option value="1">Gear 50 Hz</option><option value="2">Equal temperament</option>
         </select>
       </label>
-      <label class="chk"><input type="checkbox" id="xtalk"> Crosstalk (setBfree's model)</label>
     </div>
 
     <div class="set row">
@@ -198,8 +197,7 @@
     <div id="advbox">
       <div class="set"><h3>Advanced (0.9.4: setBfree's tone generator)</h3></div>
       <p class="note">The steps the panel's PRESET SETTINGS page (ADVANCED EDIT until 0.9.77) shows. The middle of each slider is setBfree's default; an older patch reads as the
-        defaults. The crosstalk steps are 2 dB each (the firmware keeps the table in RAM; a setting that makes it too big raises the floor). The release
-        click level acts with the CLICK release model.</p>
+        defaults. The release click level acts with the CLICK release model.</p>
       <div id="advgroups"></div>
     </div>
   </div>
@@ -208,11 +206,11 @@
 <script>
 // ---- the protocol (web/EDITOR_PROTOCOL.md): F0 7D 46 4C <cmd> <args> F7
 const CMD = { INFO: 1, ORG_GET: 85, ORG_PUT: 86 };
-const ORG_PSIZE = 96, ORG_PSIZE_OLD = 64, OP_LB = 9, OP_PB = 18, OP_TEMP = 27, OP_XTALK = 28, OP_PERC = 29, OP_PERC_SOFT = 30,
+const ORG_PSIZE = 96, ORG_PSIZE_OLD = 64, OP_LB = 9, OP_PB = 18, OP_TEMP = 27, OP_PERC = 29, OP_PERC_SOFT = 30,
       OP_PERC_FAST = 31, OP_PERC_SEL = 32, OP_VIB = 33, OP_VIB_UP = 86, OP_VIB_LO = 87, OP_VIB_ROUTE = 88, OP_ROT = 34, OP_ROT_MODEL = 35, OP_ROT_SPEED = 36,
       OP_ROT_HORN = 37, OP_ROT_MIC = 38, OP_ROT_BAL = 39, OP_ROT_MICD = 93, OP_ROT_HDEC = 94, OP_ROT_DDEC = 95, OP_DRV = 40, OP_DRV_GAIN = 41, OP_EQ = 43, OP_EQ_LOW = 44, OP_EQ_MID = 45, OP_EQ_FREQ = 46, OP_EQ_HIGH = 47,
       OP_DRV_TYPE = 48, OP_DRV_TONE = 49, OP_DRV_OUT = 50, OP_ROT_HSLOW = 51, OP_ROT_HFAST = 52, OP_ROT_DSLOW = 53, OP_ROT_DFAST = 54,
-      OP_ROT_HRAMP = 55, OP_ROT_DRAMP = 56, OP_TUNING = 57, OP_SC_V3 = 81, OP_SPLIT_PT = 83, OP_CLICK_GAIN = 84, OP_REL_GAIN = 85, PUT_MAX = 48,
+      OP_ROT_HRAMP = 55, OP_ROT_DRAMP = 56, OP_TUNING = 57, OP_SC_V3 = 81, OP_SPLIT_PT = 83, PUT_MAX = 48,
       OP_DRV_TREB = 90, OP_DRV_MID = 91, OP_DRV_BASS = 92;   // 0.9.44: the drive's tone stack, -5 .. +5 (c11), in place of TONE (49, now 0)
 // the equaliser's bytes: zero is flat. A gain byte s is s dB up to 12 and s - 25 above; the frequency byte f is the index (f + 5) % 12 of
 // this list (0 is 900 Hz)
@@ -234,14 +232,13 @@ function toneMigrate(p) {
 const ROT_SPF = [163, 182, 204, 229, 256, 287, 321, 360, 403], ROT_RTF = [67, 93, 131, 183, 256, 358, 502, 702, 983];
 const SPEEDS = [["rhs", OP_ROT_HSLOW, 672], ["rhf", OP_ROT_HFAST, 6500], ["rds", OP_ROT_DSLOW, 600], ["rdf", OP_ROT_DFAST, 5955]];
 const RAMPS = [["rhr", OP_ROT_HRAMP, 1500000, 2], ["rhd", OP_ROT_HDEC, 3000000, 2], ["rdr", OP_ROT_DRAMP, 4127000, 1], ["rdd", OP_ROT_DDEC, 1371000, 2]];
-// ADVANCED EDIT (0.9.4, the bytes 57..81; 0.9.5 adds 82 and 83, the split; 0.9.6 adds 84 and 85, the click gains): [op, label, n steps, default step, text of a step]. A byte is (step - default) mod n, so a
-// zero byte is the default. The ladder is -2 dB a step up to 0 dB (step 0 is off), as the firmware's ORG_XT_G
+// ADVANCED EDIT (0.9.4, the bytes 57..81; 0.9.5 adds 82 and 83, the split): [op, label, n steps, default step, text of a step]. A byte is (step - default) mod n, so a
+// zero byte is the default. (0.15.0: the crosstalk and the click gains are gone; their bytes 28, 64..69, 84 and 85 are reserved.)
 const ENVM = ["Click", "Cosine", "Linear", "Shelf"];
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (i) => NOTES[(36 + i) % 12] + (Math.floor((36 + i) / 12) - 1);
 const pct20 = (i) => i * 5 + " %";
 const pct40 = (i) => (i * 2.5).toFixed(1).replace(/\.0$/, "") + " %", smp = (i) => Math.floor(i * 16 / 5) + " samples";
-const ladder = (zero) => (i) => (i === 0 ? zero : -2 * (51 - i) + " dB");
 const secs = (i) => ((i + 1) / 10).toFixed(1) + " s";
 const ADV_GROUPS = [
   ["Key click and tuning", [
@@ -255,16 +252,6 @@ const ADV_GROUPS = [
   ["Keyboard split (MIDI on the upper channel)", [
     [82, "Split (off, or the notes of the upper channel below the point also play the lower manual and the pedals)", 2, 0, (i) => (i ? "On" : "Off")],
     [83, "Split point (the lowest note of the upper manual)", 61, 19, noteName]]],
-  ["Click gain (the CLICK models)", [
-    [84, "Attack click gain (0 silences the burst; 200 % louder)", 41, 20, pct20],
-    [85, "Release click gain (0 opens the gate; 200 % a louder release)", 41, 20, pct20]]],
-  ["Crosstalk (needs the Crosstalk box above)", [
-    [64, "Compartment (the wheel pair)", 52, 31, ladder("none")],
-    [65, "Transformer neighbours", 52, 0, ladder("none")],
-    [66, "Terminal strip neighbours", 52, 31, ladder("none")],
-    [67, "Wiring (the other buses of the key)", 52, 31, ladder("none")],
-    [68, "Contribution floor", 52, 3, ladder("off")],
-    [69, "Contribution minimum", 52, 0, ladder("off")]]],
   ["Percussion", [
     [70, "Fast decay", 100, 9, secs],
     [71, "Slow decay", 100, 39, secs],
@@ -390,7 +377,7 @@ async function readPatch() {
   finally { busy = false; setEnabled(!!dev); }
 }
 
-// the sliders: the nine drawbars of each manual, 0 out .. 8 full, then the tuning and the crosstalk
+// the sliders: the nine drawbars of each manual, 0 out .. 8 full, then the tuning
 function buildBars() {
   for (const [id, base] of [["upper", 0], ["lower", OP_LB], ["pedal", OP_PB]]) {
     const host = $(id);
@@ -445,7 +432,6 @@ function showPatch() {
     }
   }
   $("temp").value = String(patch[OP_TEMP] ?? 0);
-  $("xtalk").checked = !!patch[OP_XTALK];
   $("perc").checked = !!patch[OP_PERC];
   $("psoft").checked = !!patch[OP_PERC_SOFT];
   $("pfast").checked = !!patch[OP_PERC_FAST];
@@ -493,7 +479,6 @@ function gainText(v) { return v === 0 ? "OFF (bypass)" : "GAIN " + (v / 10).toFi
 function fromControls() {
   if (!patch) return;
   patch[OP_TEMP] = Number($("temp").value);
-  patch[OP_XTALK] = $("xtalk").checked ? 1 : 0;
   patch[OP_PERC] = $("perc").checked ? 1 : 0;
   patch[OP_PERC_SOFT] = $("psoft").checked ? 1 : 0;
   patch[OP_PERC_FAST] = $("pfast").checked ? 1 : 0;
@@ -530,7 +515,7 @@ async function sendPatch() {
   busy = true; setEnabled(true);
   try {
     fromControls();
-    const used = psize >= ORG_PSIZE ? OP_REL_GAIN + 1 : OP_ROT_DRAMP + 1;   // 86 bytes (57 for an older firmware): two frames (a frame carries at most 48)
+    const used = psize >= ORG_PSIZE ? OP_VIB_UP : OP_ROT_DRAMP + 1;   // bytes 0..85 (57 for an older firmware): two frames (a frame carries at most 48)
     for (let off = 0; off < used; off += PUT_MAX) {
       const n = Math.min(PUT_MAX, used - off);
       const r = await request(CMD.ORG_PUT, [0, off, n, ...patch.slice(off, off + n)]);
@@ -555,7 +540,6 @@ $("read").onclick = readPatch;
 $("send").onclick = sendPatch;
 $("source").onchange = readPatch;
 $("temp").onchange = () => { fromControls(); };
-$("xtalk").onchange = () => { fromControls(); };
 for (const id of ["perc", "psoft", "pfast", "psel", "vib", "vibUp", "vibLo", "rot", "rmodel", "rspeed", "rhorn", "rmic", "rmicd", "dtype", "eqfreq"]) $(id).onchange = () => { fromControls(); };
 for (const id of ["rbal", "dgain", "dtreb", "dmid", "dbass", "dout", "rhs", "rhf", "rds", "rdf", "rhr", "rhd", "rdr", "rdd", "eqlow", "eqmid", "eqhigh"]) $(id).oninput = () => { fromControls(); };
 if (!navigator.requestMIDIAccess) say("This browser has no Web MIDI. Use Chrome or Edge.", "bad");

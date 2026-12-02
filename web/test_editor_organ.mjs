@@ -66,7 +66,7 @@ vm.createContext(ctx);
 // export the page's functions and state to the test
 vm.runInContext(script + `
 ;globalThis.__page = {
-  connect, readPatch, sendPatch, showPatch, get patch() { return patch; }, set patch(v) { patch = v; }, OP_TEMP, OP_XTALK,
+  connect, readPatch, sendPatch, showPatch, get patch() { return patch; }, set patch(v) { patch = v; }, OP_TEMP,
   OP_PERC, OP_PERC_SOFT, OP_PERC_FAST, OP_PERC_SEL, OP_VIB, OP_ROT, OP_ROT_MODEL, OP_ROT_SPEED, OP_ROT_HORN, OP_ROT_MIC,
   OP_ROT_BAL, OP_DRV, OP_DRV_GAIN, OP_EQ, OP_EQ_LOW, OP_EQ_MID, OP_EQ_FREQ, OP_EQ_HIGH,
   OP_DRV_TYPE, OP_DRV_TONE, OP_DRV_TREB, OP_DRV_MID, OP_DRV_BASS, OP_DRV_OUT, OP_ROT_HSLOW, OP_ROT_HFAST, OP_ROT_DSLOW, OP_ROT_DFAST, OP_ROT_HRAMP, OP_ROT_DRAMP, ADVC
@@ -95,16 +95,15 @@ await wait(120);
 const fac = await direct(85, [2, 3]);
 ok(bytesEq(P.patch, fac.slice(3, 3 + 96)), "factory 4 (2:3) reads the firmware's factory patch");
 
-// ---- 3: edits go to the instrument: drawbar 1 (16') to 3, the tuning to 50 Hz, the crosstalk on
+// ---- 3: edits go to the instrument: drawbar 1 (16') to 3, the tuning to 50 Hz
 P.patch[0] = 3;
 byId("temp").value = "1";
-byId("xtalk").checked = true;
 await P.sendPatch();
 await wait(120);
 ok(status().startsWith("Sent"), `send: the firmware takes the patch ("${status()}")`);
 const after = await direct(85, [0, 0]);
 const got = after.slice(3, 3 + 64);
-ok(got[0] === 3 && got[P.OP_TEMP] === 1 && got[P.OP_XTALK] === 1, "send: the instrument's patch holds the drawbar, tuning and crosstalk");
+ok(got[0] === 3 && got[P.OP_TEMP] === 1, "send: the instrument's patch holds the drawbar and the tuning");
 // ---- 3b: the percussion and the vibrato (0.2.0): the bytes 29..33 go to the instrument
 byId("perc").checked = true;
 byId("psel").checked = true;
@@ -168,9 +167,10 @@ ok(byId("dtype").value === "3" && Number(byId("dtreb").value) === 2 && Number(by
 
 
 // ---- 3d: ADVANCED EDIT (0.9.4): the bytes 57..83 go to the instrument (the second frame carries bytes 48..83; 0.9.5 adds the split, 82 and 83), and read back
+// (0.15.0: the crosstalk and the click gains are gone: their bytes 28, 64..69, 84 and 85 are reserved)
 const advc = (op) => P.ADVC.find((c) => c.op === op);
-ok(P.ADVC.length === 29 && new Set(P.ADVC.map((c) => c.op)).size === 29 && P.ADVC.every((c) => c.op >= 57 && c.op <= 85), "advanced: 29 sliders, one for each of the bytes 57..85");
-{ // (the patch read is the factory's: its crosstalk floor is not zero (0.11.0: byte 68 = 32), so the zeros are set here, and the patch restored)
+ok(P.ADVC.length === 21 && new Set(P.ADVC.map((c) => c.op)).size === 21 && P.ADVC.every((c) => c.op >= 57 && c.op <= 83 && (c.op < 64 || c.op > 69)), "advanced: 21 sliders, one for each of the bytes 57..83 except the reserved 64..69");
+{ // (the patch read is the factory's, so the zeros are set here, and the patch restored)
   const keep = P.patch.slice(); P.patch = P.patch.map(() => 0); P.showPatch();
   ok(P.ADVC.every((c) => Number(c.inp.value) === c.d), "advanced: a patch of zeros shows every default (the middle of the step)");
   P.patch = keep; P.showPatch();
@@ -179,18 +179,16 @@ advc(57).inp.value = 64 + 20;                  // 450 Hz
 advc(59).inp.value = 16;                       // attack click 80 % (5 % a step, 100 % the default)
 advc(62).inp.value = 2;                        // release model LINEAR (the default is CLICK since 0.9.5)
 advc(63).inp.value = 24;                       // release click 60 %
-advc(67).inp.value = 41;                       // wiring -20 dB
+advc(60).inp.value = 10;                       // attack click length, min: step 10 (the default is 5: byte 5)
 advc(77).inp.value = 0;                        // no muted drawbar
 advc(81).inp.value = 2;
 advc(82).inp.value = 1;                        // split on
-advc(84).inp.value = 30;                       // attack click gain 150 % (default 100 %: step 20)
-advc(85).inp.value = 10;                       // release click gain 50 %
 advc(83).inp.value = 30;                       // F#4
 await P.sendPatch();
 await wait(150);
 const got4 = (await direct(85, [0, 0])).slice(3, 3 + 96);
-ok(got4[57] === 20 && got4[59] === 37 && got4[62] === 2 && got4[63] === 4 && got4[67] === 10 && got4[77] === 1 && got4[81] === (2 - 18 + 25) % 25 && got4[82] === 1 && got4[83] === 11 && got4[84] === 10 && got4[85] === (10 - 20 + 41) % 41,
-   "advanced: the bytes reach the instrument as (step - default) mod n (tuning 450 Hz, attack click 80 %, release CLICK, wiring -20 dB, no mute)");
+ok(got4[57] === 20 && got4[59] === 37 && got4[60] === 5 && got4[62] === 2 && got4[63] === 4 && got4[77] === 1 && got4[81] === (2 - 18 + 25) % 25 && got4[82] === 1 && got4[83] === 11,
+   "advanced: the bytes reach the instrument as (step - default) mod n (tuning 450 Hz, attack click 80 %, attack click min 10, release LINEAR, no mute)");
 ok(got4[58] === 0 && got4[64] === 0 && got4[70] === 0 && got4[86] === 0 && got4[95] === 0, "advanced: the untouched ones stay 0 (the defaults), the reserved bytes too");
 ok(got4[P.OP_PERC] === 1 && got4[P.OP_VIB] === 5 && got4[P.OP_ROT] === 1, "advanced: the earlier bytes are kept");
 for (const c of P.ADVC) c.inp.value = c.d;
@@ -198,9 +196,9 @@ byId("source").value = "0";
 await P.readPatch();
 await wait(120);
 ok(Number(advc(57).inp.value) === 84 && Number(advc(59).inp.value) === 16 && Number(advc(82).inp.value) === 1 && Number(advc(83).inp.value) === 30 && Number(advc(62).inp.value) === 2 && Number(advc(81).inp.value) === 2 &&
-   Number(advc(64).inp.value) === 31, "advanced: read shows the steps the instrument holds");
-ok(advc(57).out.textContent === "450.0 Hz" && advc(59).out.textContent === "80 %" && advc(67).out.textContent === "-20 dB" && advc(77).out.textContent === "none" && advc(83).out.textContent === "F#4" && advc(82).out.textContent === "On",
-   "advanced: the texts (" + ["57", "59", "67", "77"].map((o) => advc(Number(o)).out.textContent).join(", ") + ")");
+   Number(advc(60).inp.value) === 10, "advanced: read shows the steps the instrument holds");
+ok(advc(57).out.textContent === "450.0 Hz" && advc(59).out.textContent === "80 %" && advc(77).out.textContent === "none" && advc(83).out.textContent === "F#4" && advc(82).out.textContent === "On",
+   "advanced: the texts (" + ["57", "59", "77"].map((o) => advc(Number(o)).out.textContent).join(", ") + ")");
 
 // ---- 4: a refusal shows the device's reason: factory 99 does not exist
 byId("source").value = "2:99";

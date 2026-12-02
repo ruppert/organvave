@@ -134,15 +134,6 @@ int main(int argc, char **argv)
         bad += check("  .. EXPR: counter-clockwise two steps: 2 dB down", org_patch[OP_EXPR] == 2);
         turn(EN_K1 + 3, 2);
         bad += check("  .. EXPR back to full", org_patch[OP_EXPR] == 0);
-        {   /* CLICK: its knob runs between the two marks (the index 0 .. 40) and stops there, the byte does not wrap */
-            uint32_t b0 = org_patch[OP_CLICK_GAIN];
-            turn(EN_K1 + 2, 60);
-            bad += check("  .. CLICK: turned past the top mark it stops at the top (index 40)", oa_ai(OP_CLICK_GAIN) == 40);
-            turn(EN_K1 + 2, -60);
-            turn(EN_K1 + 2, -60);
-            bad += check("  .. CLICK: and past the bottom mark it stops at the bottom (index 0), no wrap", oa_ai(OP_CLICK_GAIN) == 0);
-            org_set(OP_CLICK_GAIN, b0);
-        }
         turn(EN_SELECT, -4);
         bad += check("  .. SELECT -4: region 2 (bar 9)", oa_home_reg == 1);
         turn(EN_SELECT, 1);
@@ -268,17 +259,11 @@ int main(int argc, char **argv)
         midi_control(0, 31, 0);
         oa_cc_poll();
         bad += check("  .. and 0: 0", org_patch[OP_UB] == 0);
-        oa_cc_assign(OP_XT_COMP, 40);
-        org_set(OP_XTALK, 0);
-        midi_control(0, 40, 64);
-        oa_cc_poll();
-        bad += check("a crosstalk CC switches the crosstalk on", org_patch[OP_XTALK] == 1);
         oa_cc_assign(OP_SPLIT_PT, 41);
         midi_control(0, 41, 127);
         oa_cc_poll();
         bad += check("a CC on SPLIT POINT: the top note", org_ci(OP_SPLIT_PT, org_patch[OP_SPLIT_PT]) == 60);
         oa_cc_assign(OP_SPLIT_PT, 0);
-        oa_cc_assign(OP_XT_COMP, 0);
         oa_cc_assign(OP_UB, 0);
         oa_cc_assign(1, 0);
         oa_cfg_dirty = 1;
@@ -678,7 +663,7 @@ int main(int argc, char **argv)
             press(B_EDIT);
             bad += check("PRESET SETTINGS (was ADVANCED EDIT): opened from HOME by one EDIT", oa_page == 8);
             h_a = frame_hash();
-            bad += check("  .. 30 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 30 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
+            bad += check("  .. 21 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 21 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
             turn(EN_SELECT, 1);
             bad += check("  .. SELECT picks the next row (SPLIT)", oa_row[8] == 1);
             turn(EN_ALGO, 1);
@@ -697,11 +682,11 @@ int main(int argc, char **argv)
             org_set(OP_SPLIT_PT, 0);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, 1);
-            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 29);
+            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 20);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, -1);
             bad += check("  .. and at the first", oa_row[8] == 0);
-            for (r = 0; r < 30u; r++) {
+            for (r = 0; r < 21u; r++) {
                 uint32_t op = OA_AOP[r], rows_ok;
                 if (op == OA_VOL)                                /* (VOLUME is the preset's level: the check below is the patch's) */
                     continue;
@@ -710,7 +695,7 @@ int main(int argc, char **argv)
                 oa_top[8] = 0;
                 turn(EN_ALGO, 1);
                 turn(EN_ALGO, -1);
-                rows_ok = op == OP_XTALK || op == OP_SPLIT ? org_patch[op] == 0u : org_ci(op, org_patch[op]) == org_ci(op, before) || org_ci(op, before) == org_pmax(op);   /* (at the top the step up stays, the one down moves) */
+                rows_ok = op == OP_SPLIT ? org_patch[op] == 0u : org_ci(op, org_patch[op]) == org_ci(op, before) || org_ci(op, before) == org_pmax(op);   /* (at the top the step up stays, the one down moves) */
                 if (!rows_ok) printf("row %u op %u before %u after %u\n", r, op, before, org_patch[op]);
                 bad += check("  .. every row: a step up and down is a round trip (or the end stop)", rows_ok);
                 bad += org_patch[op] <= org_pmax(op) ? 0 : check("  .. every row stays in range", 0);
@@ -718,21 +703,13 @@ int main(int argc, char **argv)
             {
                 oa_val_t v;
                 memset(org_patch + OP_TUNING, 0, ORG_PSIZE - OP_TUNING);
-                oa_val(8u, 23u, &v);
-                bad += check("  .. PERC TRIGGER 1'", !strcmp(v.t, "1'"));
-                oa_val(8u, 24u, &v);
-                bad += check("  .. SCAN RATE 7.25 HZ", !strcmp(v.t, "7.25 HZ"));
-                oa_val(8u, 13u, &v);
-                bad += check("  .. WIRING -40 DB", !strcmp(v.t, "-40 DB"));
-                oa_val(8u, 14u, &v);
-                bad += check("  .. XT FLOOR -96 DB", !strcmp(v.t, "-96 DB"));
-                oa_val(8u, 10u, &v);
-                bad += check("  .. COMPARTMENT -40 DB", !strcmp(v.t, "-40 DB"));
-                oa_val(8u, 15u, &v);
-                bad += check("  .. XT MIN OFF", !strcmp(v.t, "OFF"));
                 oa_val(8u, 16u, &v);
+                bad += check("  .. PERC TRIGGER 1'", !strcmp(v.t, "1'"));
+                oa_val(8u, 17u, &v);
+                bad += check("  .. SCAN RATE 7.25 HZ", !strcmp(v.t, "7.25 HZ"));
+                oa_val(8u, 9u, &v);
                 bad += check("  .. PERC FAST 1.0 S", !strcmp(v.t, "1.0 S"));
-                oa_val(8u, 20u, &v);
+                oa_val(8u, 13u, &v);
                 bad += check("  .. PERC GAIN 11.0", !strcmp(v.t, "11.0"));
                 oa_val(8u, 8u, &v);
                 bad += check("  .. RELEASE MODEL CLICK (the default since 0.9.5)", !strcmp(v.t, "CLICK"));
@@ -756,12 +733,6 @@ int main(int argc, char **argv)
                 org_set(OP_SPLIT_PT, org_bi(OP_SPLIT_PT, 1));
                 oa_val(8u, 2u, &v);
                 bad += check("  .. and the bottom C#2 (37) is the second", !strcmp(v.t, "C#2"));
-                org_set(OP_XTALK, 0);
-                oa_val(8u, 10u, &v);
-                bad += check("  .. the crosstalk rows are dim with CROSSTALK off", !v.on);
-                oa_row[8] = 10;
-                turn(EN_ALGO, 1);
-                bad += check("  .. and changing one switches CROSSTALK on", org_patch[OP_XTALK] == 1);
             }
             memset(org_patch + OP_TUNING, 0, ORG_PSIZE - OP_TUNING);
             {   /* 0.9.78: VOLUME, the last row, is the preset's level (P_LEVEL): one unit a detent, 0..127, OFF at 0 */

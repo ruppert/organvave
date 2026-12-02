@@ -11,16 +11,16 @@ dr_eq_run 345
 # 0.11.0: dr_orig (ORIGINAL, float) per sample: 9 + 33 MACs, the transfer with two float divisions (helper calls): the static count
 # is an estimate; the device CPU meter is the real check.
 dr_orig 1702
-org_render 395
-org_fragment 333
-org_msg 219
-org_wheel_pc 4680
-org_wheel_sc 4447
-org_wheel_scp 6944
+org_render 213
+org_fragment 324
+org_msg 227
+org_wheel_pc 3925
+org_wheel_sc 4091
+org_wheel_scp 3688
 org_vib 3439
 eq_block 628
 fm1_alnk0_irq 31
-fm1_timer5_irq 25407
+fm1_timer5_irq 24161
 rev_room 507
 rev_spring 15
 rev_hall 2006

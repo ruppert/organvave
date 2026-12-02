@@ -636,8 +636,6 @@ static void oa_ctl_cc(uint32_t b, uint32_t v)
         org_set(b, eq_byte((int32_t)idx - 12));
     else
         org_set(b, idx);
-    if (b >= OP_XT_COMP && b <= OP_XT_MIN && org_patch[b])
-        org_set(OP_XTALK, 1u);
 }
 
 /* ------------------------------------------------------------ scenes --- */
@@ -1066,8 +1064,8 @@ static int32_t send_step(int32_t v, int32_t s) { return send_val(clamp(send_pct(
  * and the knobs 1 to 4 go straight to the first four rows. A list longer than the screen scrolls with the pick. The rows of a page
  * are what oa_val shows and oa_adj1 changes (one detent). */
 #define OA_VIS 8u                                       /* rows on the screen (AF_M, 24 px apart: 34 .. 202, down to the foot rule) */
-static const uint8_t OA_NR[9] = {0, 0, 5, 15, 6, 4, 6, 4, 30};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
-static const char *const OA_LB[9][30] = {
+static const uint8_t OA_NR[9] = {0, 0, 5, 15, 6, 4, 6, 4, 21};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
+static const char *const OA_LB[9][21] = {
     {0},
     {0},
     {"PERCUSSION", "VOLUME", "DECAY", "HARMONIC", "VIBRATO"},
@@ -1077,18 +1075,16 @@ static const char *const OA_LB[9][30] = {
     {"SEND", "TYPE", "TIME", "FEEDBACK", "COLOUR", "MIX"},
     {"LOW", "MID", "HIGH", "MID FREQ"},
     {"VOLUME", "SPLIT", "SPLIT POINT", "ATTACK CLICK", "RELEASE CLICK", "ATTACK MODEL", "CLICK LEN MIN", "CLICK LEN MAX", "RELEASE MODEL",
-     "CROSSTALK", "COMPARTMENT", "TRANSFORMER", "TERMINAL STRIP", "WIRING", "XT FLOOR", "XT MIN",
      "PERC FAST", "PERC SLOW", "PERC NORMAL", "PERC SOFT", "PERC GAIN", "PERC BUS A", "PERC BUS B", "PERC TRIGGER",
-     "SCAN RATE", "VIB1 DEPTH", "VIB2 DEPTH", "VIB3 DEPTH", "ATTACK GAIN", "RELEASE GAIN"},
+     "SCAN RATE", "VIB1 DEPTH", "VIB2 DEPTH", "VIB3 DEPTH"},
 };
 /* PRESET SETTINGS (ADVANCED EDIT until 0.9.77): row -> the patch byte (eng_organ.c OP_*). The knobs 1-4 go to the first four rows.
  * OA_VOL is no patch byte: the first row is the preset's volume, the track's P_LEVEL (0..127, 0 OFF, 112 0 dB) */
 #define OA_VOL 0xFFu
-static const uint8_t OA_AOP[30] = {
+static const uint8_t OA_AOP[21] = {
     OA_VOL, OP_SPLIT, OP_SPLIT_PT, OP_ATK_LEVEL, OP_REL_LEVEL, OP_ATK_MODEL, OP_ATK_MIN, OP_ATK_MAX, OP_REL_MODEL,
-    OP_XTALK, OP_XT_COMP, OP_XT_TRANS, OP_XT_TSTRIP, OP_XT_WIRE, OP_XT_FLOOR, OP_XT_MIN,
     OP_PC_FAST, OP_PC_SLOW, OP_PC_NORM, OP_PC_SOFT, OP_PC_GAIN, OP_PC_BUSA, OP_PC_BUSB, OP_PC_TRIG,
-    OP_SC_HZ, OP_SC_V1, OP_SC_V2, OP_SC_V3, OP_CLICK_GAIN, OP_REL_GAIN,
+    OP_SC_HZ, OP_SC_V1, OP_SC_V2, OP_SC_V3,
 };
 static const char *const OA_FOOT[9] = {"16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'", "1'"};
 static const char *const OA_ENVM[4] = {"CLICK", "COSINE", "LINEAR", "SHELF"};
@@ -1152,15 +1148,6 @@ static void oa_vramp(oa_val_t *v, uint32_t op, uint32_t base_us, int32_t dec)
 }
 
 static int32_t oa_ai(uint32_t op) { return (int32_t)org_ci(op, org_patch[op] <= org_pmax(op) ? org_patch[op] : 0u); }   /* the step an ADVANCED byte shows */
-static void oa_vladder(oa_val_t *v, int32_t i, const char *zero)      /* 0 = off; else -2 dB steps up to 0 dB */
-{
-    if (i == 0) {
-        oa_vt(v, zero);
-        return;
-    }
-    oa_vnum(v, -2 * (51 - i), 0, " DB");
-    v->on = 1;
-}
 static void oa_val_adv(uint32_t r, oa_val_t *v)
 {
     uint32_t op = OA_AOP[r];
@@ -1173,10 +1160,6 @@ static void oa_val_adv(uint32_t r, oa_val_t *v)
         v->on = 1;
         return;
     }
-    if (op == OP_XTALK) {
-        oa_vsw(v, OP_XTALK, "OFF", "ON");
-        return;
-    }
     if (op == OP_SPLIT) {
         oa_vsw(v, OP_SPLIT, "OFF", "ON");
         return;
@@ -1186,9 +1169,7 @@ static void oa_val_adv(uint32_t r, oa_val_t *v)
     switch (op) {
     case OP_ATK_MODEL:
     case OP_REL_MODEL:  oa_vt(v, OA_ENVM[i & 3]); break;
-    case OP_ATK_LEVEL:
-    case OP_CLICK_GAIN:
-    case OP_REL_GAIN:   oa_vnum(v, i * 5, 0, " %"); break;
+    case OP_ATK_LEVEL:  oa_vnum(v, i * 5, 0, " %"); break;
     case OP_REL_LEVEL:  oa_vnum(v, i * 25, 1, " %"); break;
     case OP_SPLIT_PT:   {
         char *t = v->t;
@@ -1199,12 +1180,6 @@ static void oa_val_adv(uint32_t r, oa_val_t *v)
     }
     case OP_ATK_MIN:
     case OP_ATK_MAX:    oa_vnum(v, i * 16 / 5, 0, " SMP"); break;
-    case OP_XT_FLOOR:
-    case OP_XT_MIN:     oa_vladder(v, i, "OFF"); break;
-    case OP_XT_COMP:
-    case OP_XT_TRANS:
-    case OP_XT_TSTRIP:
-    case OP_XT_WIRE:    oa_vladder(v, i, "NONE"); break;
     case OP_PC_FAST:
     case OP_PC_SLOW:    oa_vnum(v, i + 1, 1, " S"); break;
     case OP_PC_NORM:
@@ -1216,7 +1191,7 @@ static void oa_val_adv(uint32_t r, oa_val_t *v)
     case OP_SC_HZ:      oa_vnum(v, 400 + 25 * i, 2, " HZ"); break;
     default:            oa_vnum(v, 5 * i, 1, 0); break;                  /* the scanner's depths, in samples */
     }
-    if (op >= OP_XT_COMP && op <= OP_XT_MIN ? !org_patch[OP_XTALK] : op == OP_SPLIT_PT && !org_patch[OP_SPLIT])
+    if (op == OP_SPLIT_PT && !org_patch[OP_SPLIT])
         v->on = 0;                                                          /* (dim: the switch above it is off) */
 }
 
@@ -1370,16 +1345,12 @@ static void oa_adj_adv(uint32_t r, int32_t d)
         TSEL->p[P_LEVEL] = (uint8_t)clamp(TSEL->p[P_LEVEL] + d, 0, 127);
         return;
     }
-    if (op == OP_XTALK)
-        org_set(OP_XTALK, d > 0 ? 1u : 0u);
-    else if (op == OP_SPLIT)
+    if (op == OP_SPLIT)
         org_set(OP_SPLIT, d > 0 ? 1u : 0u);
     else if (op == OP_SPLIT_PT && !org_patch[OP_SPLIT])
         return;                                                  /* (the point is enabled by SPLIT) */
     else {
         org_set(op, org_bi(op, (uint32_t)clamp(oa_ai(op) + d, 0, (int32_t)org_pmax(op))));
-        if (op >= OP_XT_COMP && op <= OP_XT_MIN)
-            org_set(OP_XTALK, 1u);                                /* a crosstalk setting does nothing with the crosstalk off: it is switched on */
     }
 }
 static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
@@ -1746,15 +1717,12 @@ static void scr_home(void)
     disc(lx - 2, 217 + R2_DY, 2, RGB565(0x9a, 0x9a, 0x9a));
     {
         int32_t dg = home_ang_drv(), rv = home_ang_rev();
-        int32_t cl = -135 + oa_ai(OP_CLICK_GAIN) * 270 / 40;   /* the step the knob moves (ADVANCED coding: byte 0 is the 100 % index 20) */
         home_knob(HU(291), HU(506) + R2_DY, dg);
         home_knob(HU(365), HU(506) + R2_DY, rv);
-        home_knob(HU(439), HU(506) + R2_DY, cl);
         home_knob(HU(513), HU(506) + R2_DY, 135 - (int32_t)org_patch[OP_EXPR] * 270 / 60);   /* EXPR: the output volume; full clockwise at 0 */
     }
     ctext(HU(291), HU(542) + R2_DY, &AF_X, "DRIVE", RGB565(0xff, 0xff, 0xff), BLACK);
     ctext(HU(365), HU(542) + R2_DY, &AF_X, "REV", RGB565(0xff, 0xff, 0xff), BLACK);
-    ctext(HU(439), HU(542) + R2_DY, &AF_X, "CLICK", RGB565(0xff, 0xff, 0xff), BLACK);
     ctext(HU(513), HU(542) + R2_DY, &AF_X, "EXPR", RGB565(0xff, 0xff, 0xff), BLACK);
     /* the region SELECT picked: an orange frame round the vibrato's row, the percussion tabs, the four knobs */
     {
@@ -1826,7 +1794,7 @@ static void oa_ctl_name(char *out, uint32_t b)
         str_cpy(out + 6, OA_FOOT[b % 9u], 9);
         return;
     }
-    for (r = 0; r < 30u; r++)
+    for (r = 0; r < 21u; r++)
         if (OA_AOP[r] == b) {
             str_cpy(out, OA_LB[8][r], 16);
             return;
@@ -2372,14 +2340,12 @@ static void home_knobs(void)
             if ((s = panel_enc(EN_K1 + k)) != 0)
                 oa_adj(2u, k, s);                         /* PERC, SOFT, FAST, 3RD */
         break;
-    default:                                              /* DRIVE, REVERB, CLICK, EXPR */
+    default:                                              /* DRIVE, REVERB, EXPR (the CLICK knob went with ATTACK GAIN, 0.15.0) */
         if ((s = panel_enc(EN_K1)) != 0) {
             oa_adj(4u, 1u, s);                          /* the GAIN row */
         }
         if ((s = panel_enc(EN_K1 + 1)) != 0)
             oa_adj(5u, 0u, s);
-        if ((s = panel_enc(EN_K1 + 2)) != 0)
-            oa_op_step(OP_CLICK_GAIN, s);
         if ((s = panel_enc(EN_K1 + 3)) != 0)                  /* EXPR: the output volume; clockwise is louder (0 full, 60 dB down) */
             org_set(OP_EXPR, (uint32_t)clamp((int32_t)org_patch[OP_EXPR] - s, 0, 60));
         break;

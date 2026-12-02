@@ -196,11 +196,9 @@ static int organ_patches(void)
                  host_wire[7] == 0 && org_patch[0] == 8 && org_patch[8] == 8);
     org_put(OP_TEMP, 2);
     bad += check("ORG_PUT the tuning: rc 0", host_wire[7] == 0 && org_patch[OP_TEMP] == 2);
-    org_put(OP_XTALK, 5);
-    bad += check("  .. the crosstalk clamped to 0..1", host_wire[7] == 0 && org_patch[OP_XTALK] == 1);
     n = request(ED_ORG_GET, (const uint8_t[]){ED_ORG_INST, 0}, 2);
     bad += check("ORG_GET the instrument: as put", n == 5u + 3u + ORG_PSIZE + 1u && host_wire[7] == 0 &&
-                 host_wire[8 + OP_TEMP] == 2 && host_wire[8 + OP_XTALK] == 1 && host_wire[8] == 8);
+                 host_wire[8 + OP_TEMP] == 2 && host_wire[8] == 8);
     bad += check("ORG_PUT to a factory patch: rc 1", (request(ED_ORG_PUT, (const uint8_t[]){ED_ORG_FACTORY, 0, 1, 1}, 4), host_wire[7] == 1u));
     bad += check("ORG_PUT past the patch: rc 1", (request(ED_ORG_PUT, (const uint8_t[]){ED_ORG_INST, ORG_PSIZE, 1, 1}, 4), host_wire[7] == 1u));
     bad += check("ORG_PUT with the count and the bytes not matching: rc 1",

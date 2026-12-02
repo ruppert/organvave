@@ -26,12 +26,13 @@
  * The output is in setBfree's units: 1.0 (one wheel at full level) = 32768.
  * ADVANCED EDIT (0.9.4): setBfree's other tone generator settings, from patch bytes 57..84 (the "zero is the default" coding):
  * the tuning, the attack and release click envelopes (rebuilt by org_env_build: setBfree's initEnvelopes with glibc's rand()
- * drawn from the same point), the crosstalk model (org_xt_build: setBfree's applyDefaultConfiguration + compilePlayMatrix in
- * integer, into a RAM table), the percussion's times, levels and buses, the scanner's rate and depths. The defaults are the
+ * drawn from the same point), the percussion's times, levels and buses, the scanner's rate and depths. The defaults are the
  * tables of eng_organ_tables.h as they were, so a patch of zeros sounds as before. Built in the main loop (org_adv_poll).
+ * 0.15.0: the crosstalk and the click gains (ATTACK / RELEASE GAIN) are removed; their bytes are reserved (see the enum).
  * Formats: wheel x Q15, the click envelopes Q14 (0.9.5), gains Q12 (up to 16.0 per wheel: about 61 keys on one wheel at full drawbars), levels Q18,
  * the percussion's envelope Q24 (the decay per block in Q16, the one 64-bit multiply per block). */
 #include "eng_organ_tables.h"
+#include "eng_organ_xt.c"             /* the crosstalk: setBfree's model, built into RAM (org_init) */
 
 #define ORG_NWHEEL 92u                  /* 1..91 (0 unused, as setBfree's) */
 #define ORG_NBUS 27u
@@ -46,11 +47,6 @@
 #define ORG_PERC_SLOW 65454u            /* the same, 60 dB in 4 s (10^(-24/44100)) */
 #define ORG_PERC_GAIN 19829u            /* the mix's gain while the percussion is on, normal: 0.60512, Q15 */
 #define ORG_VIB_INC 706122u             /* the scanner's phase step: 7.25 Hz at 44.1 kHz, 2^32 * 7.25 / 44100 */
-/* 0.9.36: a wheel held at a gain under -30 dB of a full wheel (Q12; in practice the crosstalk's leakage) takes the sine without its
- * interpolation (org_sine_n): its error, about -55 dB of the wheel, is under -85 dB of a full one, and the sine costs half */
-#define ORG_FAINT org_faint
-static int32_t org_faint = 0;                   /* 0.11.0: every wheel interpolated (setBfree's; was 130, the faint wheels unrounded for the CPU) */
-#define ORG_XT_CAP 10752u               /* the RAM crosstalk table's entries (setBfree's default needs 10687) */
 #define ORG_VIB_N 1024u                 /* the delay line: 1024 samples (setBfree's BUF_SIZE) */
 #define ORG_VIB_CLAMP 65535.0f          /* the delay line's input: x / 8, clamped */
 
@@ -74,12 +70,9 @@ typedef struct {
     /* settings (any context; read at a fragment's start) */
     uint8_t bars[ORG_NBUS];             /* drawbars 0..8 */
     uint8_t temp;                       /* 0 gear 60 Hz, 1 gear 50 Hz, 2 equal */
-    uint8_t xtalk;                      /* 1 setBfree's crosstalk model, 0 none */
     uint8_t perc, psoft, pfast, psel;   /* percussion: on, soft, fast, the 3rd harmonic (2 2/3') */
     uint8_t vibm;                       /* vibrato: 0 off, 1..3 VIB1..3, 4..6 CHO1..3 */
     uint8_t vup, vlo;                   /* the upper / the lower manual routed through the scanner (setBfree's RT_UPPRVIB / RT_LOWRVIB); the pedals never */
-    uint8_t xt_use;                     /* the table a new key takes when the crosstalk is on: 1 setBfree's default (flash), 2 the RAM one */
-    uint8_t nram;                       /* keys down (or with a release not yet applied) on the RAM table: it is rebuilt only at 0 */
     int8_t ptrig;                       /* the drawbar the percussion mutes (setBfree's osc.perc.bus.trig; -1 none) */
     uint8_t pbusa, pbusb;               /* the percussion's buses: the 4' / 2 2/3' choice (osc.perc.bus.a / b) */
     uint8_t vamp2[3];                   /* the scanner's depth for VIB/CHO 1..3, in half samples (scanner.modulation.v1..v3 x 2) */
@@ -98,7 +91,7 @@ typedef struct {
     uint8_t ins[ORG_NWHEEL];            /* the fragment's wheels, in active-list order (the core program) */
     uint8_t nins;
     uint8_t sub;                        /* the block within the fragment, 0..3 */
-    uint8_t keys[ORG_NKEY];             /* 0 up; 1 down with crosstalk, 2 down without, 3 down with the RAM crosstalk (the table it was added with) */
+    uint8_t keys[ORG_NKEY];             /* 0 up, 1 down */
     uint32_t kage[ORG_NKEY], kseq;      /* when each key went down (a counter): the overload releases the oldest */
     uint8_t ndown;                      /* keys down (keyDownCount; at most 61 + 61 + 32) */
     uint8_t adown;                      /* keys down on the audio side (the fragment's messages applied) */
@@ -106,7 +99,7 @@ typedef struct {
     uint8_t perc_cur, psoft_cur, pfast_cur, psel_cur, vibm_cur;
     uint8_t vup_cur, vlo_cur, vrt_cur;  /* the routing as the fragment saw it; vrt: the scanner is in use (a type on and a manual routed) */
     uint16_t pbus_cur;                  /* the percussion's buses as the fragment saw them */
-    uint8_t q[ORG_QLEN], nq;            /* key messages: bit 0 on, bits 1..2 the table (0 none, 1 default crosstalk, 2 RAM crosstalk; the key's own) */
+    uint8_t q[ORG_QLEN], nq;            /* key messages: 1 on, 0 off */
     uint8_t qk[ORG_QLEN];
     float kcf, kcdf;                    /* key compression level and its step per sample (setBfree's keyCompLevel, float, 0.11.0) */
     int32_t sw;                         /* the swell's current gain, Q24 */
@@ -118,14 +111,11 @@ typedef struct {
 } org_t;
 
 static org_t org;
-/* ADVANCED EDIT's RAM: the crosstalk table (the layout of ORG_KC: ORG_XT_OFF[k] .. [k + 1]), the click envelopes, the scaled increments */
-static uint32_t org_xt_tab[ORG_XT_CAP] __attribute__((section(".pool")));
-static float org_xt_tabf[ORG_XT_CAP] __attribute__((section(".pool")));   /* the same entries' levels as floats (Q18), 0.11.0 */
-static uint16_t org_xt_off[97] __attribute__((section(".pool")));
+/* ADVANCED EDIT's RAM: the click envelopes */
 static int16_t org_atk_ram[8][128] __attribute__((section(".pool")));
 static int16_t org_rel_ram[8][128] __attribute__((section(".pool")));
-/* what the tables were built from (0: setBfree's defaults, the flash tables) */
-static uint8_t org_b_env[8], org_b_xt[6], org_xt_valid;     /* org_b_env: the six click bytes 58..63, the attack gain (84), the release gain (85) */
+/* what the click envelopes were built from (0: setBfree's defaults, the flash tables): the six click bytes 58..63 */
+static uint8_t org_b_env[6];
 /* the CPU meter's second figure (0.9.28): TIMER5's time nested in the render (the key scan, USB audio), 1/256 of a half, averaged
  * as song.cpu_q8 (audio.c sets it). The overload check counts both: render + this is what it compares with 93 % */
 static volatile uint32_t audio_t5_q8, audio_t5_rem;
@@ -155,12 +145,9 @@ static void org_init(void)
     uint32_t i;
     memset(&org, 0, sizeof org);
     memset(org_b_env, 0, sizeof org_b_env);
-    memset(org_b_xt, 0, sizeof org_b_xt);
-    org_xt_valid = 0;
     for (i = 0; i < ORG_NWHEEL; i++)
         org.w[i].acl = -1;
-    org.xtalk = 1;
-    org.xt_use = 1;
+    (void)org_xt_build(&ORG_XTP_DEF);                       /* setBfree's crosstalk model, the defaults (eng_organ_xt.c) */
     org.ptrig = 8;
     org.pbusa = 3;
     org.pbusb = 4;
@@ -196,42 +183,34 @@ static void org_key(uint32_t k, uint32_t on)
     if (org.nq >= ORG_QLEN)
         return;
     if (on) {
-        uint32_t tid = org.xtalk ? org.xt_use : 0u;                 /* 0 none, 1 default, 2 RAM */
-        org.keys[k] = (uint8_t)(tid == 0u ? 2u : tid == 1u ? 1u : 3u);
-        if (tid == 2u)
-            org.nram++;
+        org.keys[k] = 1;
         org.ndown++;
         org.kage[k] = ++org.kseq;
-        org.q[org.nq] = (uint8_t)(1u | (tid << 1));
+        org.q[org.nq] = 1;
     } else {
-        uint32_t kv = org.keys[k];
-        org.q[org.nq] = (uint8_t)(kv == 1u ? 2u : kv == 3u ? 4u : 0u);     /* up with the table it went down with */
+        org.q[org.nq] = 0;
         org.keys[k] = 0;
         org.ndown--;
     }
     org.qk[org.nq++] = (uint8_t)k;
 }
 
-/* the key's contributions: *n table entries and the bus offset (the lower manual: + 9) */
-static const uint32_t *org_contrib(uint32_t k, uint32_t xt, uint32_t *n, uint32_t *boff, const float **lf)
+/* the key's contributions (org_xt_tab): *n entries and the bus offset (the lower manual: + 9) */
+static const uint32_t *org_contrib(uint32_t k, uint32_t *n, uint32_t *boff)
 {
-    const uint16_t *off = xt == 2u ? org_xt_off : xt ? ORG_KC_OFF : ORG_KCX_OFF;
-    const uint32_t *tab = xt == 2u ? org_xt_tab : xt ? ORG_KC : ORG_KCX;
     uint32_t tk = k < 128u ? k & 63u : k - 64u;               /* the lower manual reads the upper's entries */
     *boff = (k >= 64u && k < 128u) ? 9u : 0u;
-    *n = off[tk + 1u] - off[tk];
-    *lf = (xt == 2u ? org_xt_tabf : xt ? ORG_KCF : ORG_KCXF) + off[tk];   /* the same entries' levels, Q18 as floats (0.11.0) */
-    return tab + off[tk];
+    *n = org_xt_off[tk + 1u] - org_xt_off[tk];
+    return org_xt_tab + org_xt_off[tk];
 }
 
-static __attribute__((noinline)) void org_msg(uint32_t k, uint32_t on, uint32_t xt)
+static __attribute__((noinline)) void org_msg(uint32_t k, uint32_t on)
 {
     uint32_t n, boff, i;
-    const float *lf;
-    const uint32_t *c = org_contrib(k, xt, &n, &boff, &lf);
+    const uint32_t *c = org_contrib(k, &n, &boff);
     for (i = 0; i < n; i++) {
         uint32_t e = c[i], wn = e >> 25, b = ((e >> 20) & 31u) + boff;
-        float lv = lf[i];
+        float lv = (float)(e & 0xFFFFFu);                    /* Q18 units, as floats (the levels of the wheels) */
         org_wheel_t *w = &org.w[wn];
         if (on) {
             if (w->refc == 0) {
@@ -278,13 +257,11 @@ static __attribute__((noinline)) void org_fragment(void)
     }
     for (i = 0; i < org.nq; i++) {
         uint32_t on = org.q[i] & 1u;
-        org_msg(org.qk[i], on, org.q[i] >> 1);
+        org_msg(org.qk[i], on);
         if (on)
             org.adown++;
         else if (org.adown)
             org.adown--;
-        if (!on && (org.q[i] >> 1) == 2u && org.nram)               /* the RAM table's key is let go: the table may be rebuilt */
-            org.nram--;
     }
     org.nq = 0;
     for (d = 0; d < ORG_NBUS; d++)
@@ -394,14 +371,13 @@ static __attribute__((noinline)) void org_fragment(void)
  * point reaches it. vibm 1..3 the vibrato (the wet alone), 4..6 the chorus (x + wet, at 0.7071). */
 /* 0.11.0 (owner: setBfree's float path): the wheels sum in single precision, in Q15 units (a gain Q12 x 8 is Q15 per unit of
  * sine). The sine is setBfree's: a table of 1024 points with linear interpolation (ORG_SINEF, generated). Converted to the
- * integer path at the end of the fragment's block (f2i). The faint shortcut (ORG_FAINT) is the nearest point, as before. */
+ * integer path at the end of the fragment's block (f2i). */
 static inline float sine_f(uint32_t ph)
 {
     uint32_t i = ph >> 22;
     float a = ORG_SINEF[i];
     return a + (ORG_SINEF[i + 1u] - a) * (float)((ph >> 6) & 0xFFFFu) * (1.0f / 65536.0f);
 }
-static inline float sine_n(uint32_t ph) { return ORG_SINEF[ph >> 22]; }
 static inline int32_t f2i(float v) { return v >= 0.0f ? (int32_t)(v + 0.5f) : -(int32_t)(0.5f - v); }
 
 static __attribute__((noinline)) void org_vib(const float *x, float *o, uint32_t n)
@@ -448,13 +424,6 @@ static __attribute__((noinline)) void org_wheel_pc(org_wheel_t *w, uint32_t inc,
             p[i] += s * (pg + ee * pgd);
             ph += inc;
         }
-    } else if (w->gs < ORG_FAINT && w->pgs < ORG_FAINT) {
-        for (i = 0; i < n; i++) {
-            float s = sine_n(ph);
-            y[i] += s * g;
-            p[i] += s * pg;
-            ph += inc;
-        }
     } else {
         for (i = 0; i < n; i++) {
             float s = sine_f(ph);
@@ -482,13 +451,6 @@ static __attribute__((noinline)) void org_wheel_sc(org_wheel_t *w, uint32_t inc,
             ys[i] += s * (sg + ee * sgd);
             ph += inc;
         }
-    } else if (w->gs < ORG_FAINT) {
-        for (i = 0; i < n; i++) {
-            float s = sine_n(ph);
-            y[i] += s * g;
-            ys[i] += s * sg;
-            ph += inc;
-        }
     } else {
         for (i = 0; i < n; i++) {
             float s = sine_f(ph);
@@ -513,14 +475,6 @@ static __attribute__((noinline)) void org_wheel_scp(org_wheel_t *w, uint32_t inc
             y[i] += s * (g + ee * gd);
             ys[i] += s * (sg + ee * sgd);
             p[i] += s * (pg + ee * pgd);
-            ph += inc;
-        }
-    } else if (w->gs < ORG_FAINT && w->pgs < ORG_FAINT) {
-        for (i = 0; i < n; i++) {
-            float s = sine_n(ph);
-            y[i] += s * g;
-            ys[i] += s * sg;
-            p[i] += s * pg;
             ph += inc;
         }
     } else {
@@ -581,20 +535,12 @@ static __attribute__((noinline)) void org_render(int32_t *out, uint32_t n)
                 *yp++ += sine_f(ph) * (gq + (float)*e++ * gd);
                 ph += inc;
             }
-        } else if (g >= ORG_FAINT) {
+        } else {
             float gq = g * 8.0f, *yp = yf;
             for (i = n; i; i--) {
                 *yp++ += sine_f(ph) * gq;
                 ph += inc;
             }
-        } else if (g != 0.0f) {                                       /* a faint wheel (the crosstalk's leakage): no interpolation */
-            float gq = g * 8.0f, *yp = yf;
-            for (i = n; i; i--) {
-                *yp++ += sine_n(ph) * gq;
-                ph += inc;
-            }
-        } else {
-            ph += inc * n;
         }
         w->ph = ph;
     }
@@ -641,7 +587,7 @@ enum {
     OP_LB = 9,                  /* lower drawbars (9) */
     OP_PB = 18,                 /* pedal drawbars (9: setBfree's pedal buses) */
     OP_TEMP = 27,               /* tuning: 0 gear 60 Hz, 1 gear 50 Hz, 2 equal */
-    OP_XTALK = 28,              /* crosstalk: 0 off, 1 setBfree's model */
+    /* 28: reserved (the crosstalk switch, 0.9.x .. 0.14.x; not read since 0.15.0) */
     OP_PERC = 29,               /* percussion: 0 off, 1 on (version 0.2.0; 0 in older patches) */
     OP_PERC_SOFT = 30,          /* percussion: 0 normal (the swell x 0.60512), 1 soft */
     OP_PERC_FAST = 31,          /* percussion decay: 0 slow (4 s to -60 dB), 1 fast (1 s) */
@@ -680,12 +626,7 @@ enum {
     OP_ATK_MAX = 61,            /* osc.attack.click.maxlength: the longest, 62.5 % */
     OP_REL_MODEL = 62,          /* osc.release.model: 0 CLICK (default since 0.9.5; setBfree's is LINEAR), 1 COSINE, 2 LINEAR, 3 SHELF */
     OP_REL_LEVEL = 63,          /* osc.release.click.level: 0 .. 100 % in 2.5 % steps, 50 % the default (0.9.5: twice setBfree's 25 %; acts with the CLICK model) */
-    OP_XT_COMP = 64,            /* osc.compartment-crosstalk: 0 off, then -100 .. 0 dB in 2 dB steps, -40 dB (0.01) the default */
-    OP_XT_TRANS = 65,           /* osc.transformer-crosstalk: the same ladder, off the default */
-    OP_XT_TSTRIP = 66,          /* osc.terminalstrip-crosstalk: the same ladder, -40 dB */
-    OP_XT_WIRE = 67,            /* osc.wiring-crosstalk: the same ladder, -40 dB */
-    OP_XT_FLOOR = 68,           /* osc.contribution-floor: the same ladder, -96 dB (0.0000158) the default */
-    OP_XT_MIN = 69,             /* osc.contribution-min: the same ladder, off the default */
+    /* 64..69: reserved (the crosstalk ladders, 0.9.x .. 0.14.x; not read since 0.15.0) */
     OP_PC_FAST = 70,            /* osc.perc.fast: the fast decay, 0.1 .. 10.0 s (60 dB) in 0.1 s steps, 1.0 s the default */
     OP_PC_SLOW = 71,            /* osc.perc.slow: the slow decay, 4.0 s the default */
     OP_PC_NORM = 72,            /* osc.perc.normal: the starting gain, 0 .. -12 dB in 1 dB steps, 0 dB the default */
@@ -701,8 +642,7 @@ enum {
     /* version 0.9.5 */
     OP_SPLIT = 82,              /* the keyboard split: 0 off (default), 1 on: the notes of the UPPER channel below SPLIT POINT play the lower manual and the pedals */
     OP_SPLIT_PT = 83,           /* the split point: the lowest note of the upper manual, MIDI 36 .. 96, G3 (55) the default */
-    OP_CLICK_GAIN = 84,        /* the attack click's gain (0.9.6, the CLICK model): its burst's samples, 0 .. 200 % in 5 % steps, 100 % the default */
-    OP_REL_GAIN = 85,          /* the release click's gain (0.9.6, the CLICK model): the same, for the release's burst */
+    /* 84, 85: reserved (ATTACK GAIN and RELEASE GAIN, 0.9.6 .. 0.14.x; not read since 0.15.0) */
     OP_VIB_UP = 86,            /* (0.10.2) the upper manual through the scanner: 0 no, 1 yes; read only when OP_VIB_ROUTE is 1 */
     OP_VIB_LO = 87,            /* (0.10.2) the lower manual through the scanner: 0 no, 1 yes; read only when OP_VIB_ROUTE is 1 */
     OP_VIB_ROUTE = 88,         /* (0.10.2) 1: OP_VIB_UP and OP_VIB_LO are set; 0 (older patches): both manuals, as before. The pedals never */
@@ -720,11 +660,10 @@ enum {
 typedef struct { uint8_t op, n, d; } org_adv_t;
 static const org_adv_t ORG_ADV[] = {
     {OP_TUNING, 128, 64}, {OP_ATK_MODEL, 4, 0}, {OP_ATK_LEVEL, 41, 20}, {OP_ATK_MIN, 41, 5}, {OP_ATK_MAX, 41, 25},
-    {OP_REL_MODEL, 4, 0}, {OP_REL_LEVEL, 41, 20}, {OP_XT_COMP, 52, 31}, {OP_XT_TRANS, 52, 0}, {OP_XT_TSTRIP, 52, 31},
-    {OP_XT_WIRE, 52, 31}, {OP_XT_FLOOR, 52, 3}, {OP_XT_MIN, 52, 0}, {OP_PC_FAST, 100, 9}, {OP_PC_SLOW, 100, 39},
+    {OP_REL_MODEL, 4, 0}, {OP_REL_LEVEL, 41, 20}, {OP_PC_FAST, 100, 9}, {OP_PC_SLOW, 100, 39},
     {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22}, {OP_PC_BUSA, 9, 3}, {OP_PC_BUSB, 9, 4},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
-    {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19}, {OP_CLICK_GAIN, 41, 20}, {OP_REL_GAIN, 41, 20},
+    {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
 };
 #define ORG_NADV (sizeof ORG_ADV / sizeof ORG_ADV[0])
 static const org_adv_t *org_adv_of(uint32_t op)
@@ -765,7 +704,7 @@ static uint32_t org_pmax(uint32_t i)
         return 8u;
     if (i == OP_TEMP)
         return 2u;
-    if (i == OP_XTALK || (i >= OP_PERC && i <= OP_PERC_SEL))
+    if (i >= OP_PERC && i <= OP_PERC_SEL)
         return 1u;
     if (i == OP_VIB || i == OP_ROT_MIC)
         return 6u;
@@ -795,9 +734,9 @@ static uint32_t org_pmax(uint32_t i)
         return 24u;
     if (i == OP_EQ_FREQ)
         return 11u;
-    if (i >= OP_TUNING && i < OP_VIB_UP)
+    if (i >= OP_TUNING && i < OP_VIB_UP && org_adv_of(i))
         return org_adv_of(i)->n - 1u;
-    return 0u;
+    return 0u;                          /* (the reserved bytes 28, 64..69, 84, 85: 0 always, not read) */
 }
 static void org_sanitize(uint8_t *v)
 {
@@ -836,10 +775,9 @@ static void org_set(uint32_t i, uint32_t v)
 
 
 /* ------------------------------------------------------------ ADVANCED EDIT --- */
-/* The settings whose tables are built in the main loop (org_adv_poll), none of it in the audio path: the click envelopes, the
- * crosstalk table, the tuning. Their defaults (all bytes 0) are the flash tables of eng_organ_tables.h, which these builders
- * reproduce to within a few LSB (tests/organ_adv_test.c checks them against setBfree's own tonegen.c). */
-static int32_t org_xt_acc[92][9] __attribute__((section(".pool")));       /* the key being built: wheel x bus, Q24 */
+/* The settings whose tables are built in the main loop (org_adv_poll), none of it in the audio path: the click envelopes.
+ * Their defaults (all bytes 0) are the flash tables of eng_organ_tables.h, which these builders reproduce to within a few
+ * LSB (tests/organ_adv_test.c checks them against setBfree's own tonegen.c). */
 
 /* a % b without a divide (the build runs a few dozen of them) */
 static uint32_t org_umod(uint32_t a, uint32_t b)
@@ -869,7 +807,7 @@ static uint32_t org_rnd(org_rnd_t *g)
 
 /* a burst envelope in Q20 (zeros to `start`, `burst` samples of 1 - level * rand, then 1.0), smoothed by setBfree's two-point
  * average, to Q15 */
-static void org_env_burst(org_rnd_t *g, int16_t *out, uint32_t start, uint32_t burst, int32_t lvq15, int32_t gq14, int32_t sgn)
+static void org_env_burst(org_rnd_t *g, int16_t *out, uint32_t start, uint32_t burst, int32_t lvq15)
 {
     int32_t x[128], y = 0;
     uint32_t i;
@@ -884,22 +822,6 @@ static void org_env_burst(org_rnd_t *g, int16_t *out, uint32_t start, uint32_t b
     for (i = 0; i < 128u; i++) {
         y = i ? (y + x[i]) >> 1 : x[0] >> 1;
         out[i] = (int16_t)clamp((y + 32) >> 6, -32768, 32767);        /* Q14 (16384 = 1.0; a level above 1 dips below zero) */
-    }
-    /* the click gain (0.9.5): the burst's samples scaled, the envelope's steady parts untouched */
-    if (gq14 == 16384)
-        return;
-    if (gq14 > 16384) {                                                    /* above 100 %: a bump of 4 e (1 - e) on the burst (0 at 0 and at 1.0: no step at either end) */
-        for (i = start; i < start + burst && i < 128u; i++) {
-            int64_t e = out[i], bump = (4 * e * (16384 - e)) >> 14;
-            out[i] = (int16_t)clamp(e + sgn * ((((int64_t)gq14 - 16384) * bump) >> 14), -32768, 32767);   /* (the release's gate is 1 - e: its bump goes down) */
-        }
-        return;
-    }
-    for (i = start; i < start + burst && i < 128u; i++)                    /* below 100 %: scaled (0 silences the click) */
-        out[i] = (int16_t)clamp(((int32_t)out[i] * gq14) >> 14, -32768, 32767);
-    for (i = start + burst; i < start + burst + 8u && i < 128u; i++) {    /* and faded back over 8 samples: no step at the burst's end */
-        int32_t f = 16384 + (((gq14 - 16384) * (int32_t)(start + burst + 8u - i)) >> 3);
-        out[i] = (int16_t)clamp(((int32_t)out[i] * f) >> 14, -32768, 32767);
     }
 }
 static void org_env_shelf(org_rnd_t *g, int16_t *out, uint32_t bound)
@@ -917,8 +839,6 @@ static void org_env_build(const uint8_t *p)
     uint32_t am = org_ci(OP_ATK_MODEL, p[OP_ATK_MODEL]), rm = org_ci(OP_REL_MODEL, p[OP_REL_MODEL]), b, i;
     int32_t alq = (int32_t)((org_ci(OP_ATK_LEVEL, p[OP_ATK_LEVEL]) << 13) / 5u);       /* 5 % steps: n / 20 in Q15 (0 .. 2.0) */
     int32_t rlq = (int32_t)((org_ci(OP_REL_LEVEL, p[OP_REL_LEVEL]) << 12) / 5u);
-    int32_t cgq = (int32_t)((org_ci(OP_CLICK_GAIN, p[OP_CLICK_GAIN]) << 14) / 20u);   /* the attack click's gain: n / 20 in Q14 (0 .. 2.0) */
-    int32_t rgq = (int32_t)((org_ci(OP_REL_GAIN, p[OP_REL_GAIN]) << 14) / 20u);       /* the release click's gain, the same */
     uint32_t mn = (org_ci(OP_ATK_MIN, p[OP_ATK_MIN]) * 16u) / 5u;                       /* (int)(128 * n / 40) */
     uint32_t mx = (org_ci(OP_ATK_MAX, p[OP_ATK_MAX]) * 16u) / 5u;
     uint32_t bound = mx > mn ? mx - mn : 1u;
@@ -931,7 +851,7 @@ static void org_env_build(const uint8_t *p)
             if (burst >= 128u)
                 burst = 127u;
             start = org_umod(org_rnd(&g), 128u - burst);
-            org_env_burst(&g, a, start, burst, alq, cgq, 1);
+            org_env_burst(&g, a, start, burst, alq);
         } else if (am == 3u) {
             org_env_shelf(&g, a, bound);
         }
@@ -939,7 +859,7 @@ static void org_env_build(const uint8_t *p)
             org_env_shelf(&g, r, bound);
         } else if (rm == 0u) {
             uint32_t burst = 8u + org_umod(org_rnd(&g), 32u), start = org_umod(org_rnd(&g), 128u - burst);
-            org_env_burst(&g, r, start, burst, rlq, rgq, -1);
+            org_env_burst(&g, r, start, burst, rlq);
         }
         if (am == 1u)                                               /* the sigmoid: 0.5 + 0.5 cos(pi (127 - i) / 127) */
             for (i = 0; i < 128u; i++)
@@ -957,151 +877,20 @@ static void org_env_build(const uint8_t *p)
 }
 
 
-/* ---- the crosstalk model: setBfree's applyDefaultConfiguration + compilePlayMatrix, in integer ----
- * A key's taper (the entries of ORG_KCX: terminal, bus, level) gives the signal each of its buses takes from a terminal; the
- * key's wiring crosstalk adds, to each bus, the other buses' signals divided by the distance; and every terminal reaches
- * its own wheel (1 - compartment) and the pair's, the transformer row's and the terminal strip's neighbours. */
-static void org_xt_add(uint32_t wheel, uint32_t b, int32_t lev, int32_t mix)
-{
-    if (wheel && mix > 0)
-        org_xt_acc[wheel][b] += (int32_t)(((int64_t)lev * mix) >> 24);
-}
-static void org_xt_term(uint32_t term, uint32_t b, int32_t lev, int32_t comp, int32_t trans, int32_t tstrip)
-{
-    org_xt_add(term, b, lev, (1 << 24) - comp);
-    if (comp)
-        org_xt_add(ORG_XT_PAIR[term], b, lev, comp);
-    if (trans) {
-        org_xt_add(ORG_XT_TRE[term], b, lev, trans);
-        org_xt_add(ORG_XT_TRW[term], b, lev, trans);
-    }
-    if (tstrip) {
-        org_xt_add(ORG_XT_TSE[term], b, lev, tstrip);
-        org_xt_add(ORG_XT_TSW[term], b, lev, tstrip);
-    }
-}
-/* 0.11.0 (owner): setBfree's full crosstalk is the default. 1 would keep a key's entries within 40 dB of its strongest (v * 100
- * >= the max, in Q18), as 0.9.36 .. 0.10.x did for the CPU; the 40 dB prune drops about 0.24 dB on a four-note chord (measured
- * against tools/setbfree_ref: the level is exact without it). tests/organ_adv_test.c compares this with setBfree's */
-static uint8_t org_xt_prune = 0;                 /* 0.11.0: setBfree's complete model (was 1, the 40 dB prune) */
-/* the build; returns the floor it ended with (Q24; higher than asked when the table would not fit, ORG_XT_CAP) */
-static uint32_t org_xt_build(const uint8_t *p)
-{
-    static const int32_t RD[9] = {0, 65536, 32768, 21845, 16384, 13107, 10923, 9362, 8192};     /* 2^16 / distance */
-    int32_t comp = (int32_t)ORG_XT_G[org_ci(OP_XT_COMP, p[OP_XT_COMP])], trans = (int32_t)ORG_XT_G[org_ci(OP_XT_TRANS, p[OP_XT_TRANS])];
-    int32_t tstrip = (int32_t)ORG_XT_G[org_ci(OP_XT_TSTRIP, p[OP_XT_TSTRIP])], wire = (int32_t)ORG_XT_G[org_ci(OP_XT_WIRE, p[OP_XT_WIRE])];
-    int32_t fl = (int32_t)ORG_XT_G[org_ci(OP_XT_FLOOR, p[OP_XT_FLOOR])], mn = (int32_t)ORG_XT_G[org_ci(OP_XT_MIN, p[OP_XT_MIN])];
-    uint32_t attempt;
-    memset(org_xt_acc, 0, sizeof org_xt_acc);
-    for (attempt = 0; attempt < 24u; attempt++) {
-        uint32_t kk, n = 0, over = 0;
-        int32_t prune_max = 0;
-        for (kk = 0; kk < 96u && !over; kk++) {
-            uint32_t j, nt = 0, w, b, base = kk < 64u ? 0u : 18u;
-            uint32_t tt[9], tb[9];
-            int32_t tl[9];
-            org_xt_off[kk] = (uint16_t)n;
-            if (kk > 60u && kk < 64u)
-                continue;
-            for (j = ORG_KCX_OFF[kk]; j < ORG_KCX_OFF[kk + 1u] && nt < 9u; j++, nt++) {
-                uint32_t e = ORG_KCX[j];
-                tt[nt] = e >> 25;
-                tb[nt] = ((e >> 20) & 31u) - base;
-                tl[nt] = (int32_t)(e & 0xFFFFFu) << 6;                      /* Q18 -> Q24 */
-            }
-            for (j = 0; j < nt; j++)
-                org_xt_term(tt[j], tb[j], tl[j], comp, trans, tstrip);
-            if (wire && kk < 64u)                                          /* (the manuals only: no model for the pedals) */
-                for (b = 0; b < 9u; b++)
-                    for (j = 0; j < nt; j++)
-                        if (tb[j] != b) {
-                            uint32_t d = tb[j] > b ? tb[j] - b : b - tb[j];
-                            int32_t xl = (int32_t)(((((int64_t)wire * tl[j]) >> 24) * RD[d]) >> 16);
-                            org_xt_term(tt[j], b, xl, comp, trans, tstrip);
-                        }
-            {
-                int32_t vmax = 0;                                          /* the key's strongest entry, Q18 (the prune's reference) */
-                for (w = 1; w < 92u; w++)
-                    for (b = 0; b < 9u; b++) {
-                        int32_t v = org_xt_acc[w][b];
-                        if (v < fl)
-                            continue;
-                        v = (v < mn ? mn : v) + 32;
-                        v >>= 6;
-                        vmax = v > vmax ? v : vmax;
-                    }
-                vmax = vmax > 0xFFFFF ? 0xFFFFF : vmax;
-                prune_max = org_xt_prune ? vmax : 0;
-            }
-            for (w = 1; w < 92u; w++)
-                for (b = 0; b < 9u; b++) {
-                    int32_t v = org_xt_acc[w][b];
-                    if (!v)
-                        continue;
-                    org_xt_acc[w][b] = 0;
-                    if (v < fl)
-                        continue;
-                    if (v < mn)
-                        v = mn;
-                    v = (v + 32) >> 6;                                       /* Q24 -> Q18 */
-                    if (v > 0xFFFFF)
-                        v = 0xFFFFF;
-                    if (v <= 0 || (int64_t)v * 100 < prune_max)              /* (the 40 dB prune, 0.9.36) */
-                        continue;
-                    if (n >= ORG_XT_CAP) {
-                        over = 1;
-                        continue;
-                    }
-                    org_xt_tabf[n] = (float)v;
-                    org_xt_tab[n++] = ((uint32_t)w << 25) | ((base + b) << 20) | (uint32_t)v;
-                }
-        }
-        if (!over) {
-            org_xt_off[96] = (uint16_t)n;
-            return (uint32_t)fl;
-        }
-        memset(org_xt_acc, 0, sizeof org_xt_acc);
-        fl += (fl >> 1) + 64;                                               /* full: a higher floor (the faintest entries go first) */
-    }
-    org_xt_off[96] = 0;
-    return (uint32_t)fl;
-}
-
-/* Main loop, every pass: the tables the patch asks for. The RAM crosstalk table is rebuilt only while no key holds it (a key
- * subtracts, on release, what it added); until then new keys keep the table that is there */
+/* Main loop, every pass: the click envelopes the patch asks for (rebuilt when one of its six bytes changes) */
 static void org_adv_poll(void)
 {
-    static const uint8_t ZERO[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    static const uint8_t ZERO[6] = {0, 0, 0, 0, 0, 0};
     const uint8_t *p = org_patch;
-    if (memcmp(p + OP_ATK_MODEL, org_b_env, 6) || org_b_env[6] != p[OP_CLICK_GAIN] || org_b_env[7] != p[OP_REL_GAIN]) {
+    if (memcmp(p + OP_ATK_MODEL, org_b_env, 6)) {
         memcpy(org_b_env, p + OP_ATK_MODEL, 6);
-        org_b_env[6] = p[OP_CLICK_GAIN];
-        org_b_env[7] = p[OP_REL_GAIN];
-        if (memcmp(org_b_env, ZERO, 8)) {
+        if (memcmp(org_b_env, ZERO, 6)) {
             org_env_build(p);
             org.atk = org_atk_ram;
             org.rel = org_rel_ram;
         } else {
             org.atk = ORG_ATK;
             org.rel = ORG_REL;
-        }
-    }
-    if (!memcmp(p + OP_XT_COMP, ZERO, 6)) {
-        org.xt_use = 1;                                                    /* setBfree's defaults: the flash table */
-    } else if (org_xt_valid && !memcmp(p + OP_XT_COMP, org_b_xt, 6)) {
-        org.xt_use = 2;
-    } else {
-        uint32_t free_;
-        fm1_irq_off();
-        free_ = org.nram == 0u;
-        if (free_)
-            org.xt_use = 1;                                                /* (new keys take the flash table while it is built) */
-        fm1_irq_on();
-        if (free_) {
-            org_xt_build(p);
-            memcpy(org_b_xt, p + OP_XT_COMP, 6);
-            org_xt_valid = 1;
-            org.xt_use = 2;
         }
     }
 }
@@ -1119,7 +908,6 @@ static void org_block(struct track *t)          /* audio path, before the render
     for (i = 0; i < ORG_NBUS; i++)
         org.bars[i] = org_patch[OP_UB + i];
     org.temp = 0u;                                          /* 0.9.7: the tuning is fixed (60 Hz gear, A 440); OP_TEMP and OP_TUNING are kept, not read */
-    org.xtalk = org_patch[OP_XTALK];
     org.perc = org_patch[OP_PERC];      /* the percussion (back from the 0.11.0 dummy, owner): OP_PERC switches it */
     org.psoft = org_patch[OP_PERC_SOFT];
     org.pfast = org_patch[OP_PERC_FAST];

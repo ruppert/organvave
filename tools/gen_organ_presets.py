@@ -21,12 +21,10 @@ from organ_bank import BANK  # noqa: E402
 OUT = os.path.join(HERE, "..", "firmware", "src", "eng_organ_presets.h")
 DUMP = os.path.join(HERE, "setbfree_ref", "tonegen_dump.txt")
 PSIZE = 96
-OP_UB, OP_LB, OP_PB, OP_TEMP, OP_XTALK = 0, 9, 18, 27, 28
-OP_XT_FLOOR = 68                                      # osc.contribution-floor (eng_organ.c): a byte offset from the default
-# 0.11.0 (owner): the crosstalk floor at -32 dB (ladder index 35) in the factory presets with the crosstalk on. The byte is an
-# offset from the default index 3 (-96 dB): (35 - 3) % 52 = 32. Measured with tests/xt_floor_probe.c: 81 -> 57 active wheels
-# (half of the crosstalk's extra wheels gone), -2.3 dB difference, -0.6 dB level. Off (the flash table) at -96 dB.
-XT_FLOOR_BYTE = 32
+OP_UB, OP_LB, OP_PB, OP_TEMP = 0, 9, 18, 27
+# 0.15.0: the crosstalk is setBfree's again (ported to eng_organ_xt.c, always on). The levels are computed with it (the
+# contributions of tonegen_dump.txt's contrib lines). The crosstalk is not a preset byte: its six parameters (bytes 64..69)
+# come with the PRESET SETTINGS screen, and their defaults are setBfree's.
 OP_ROT, OP_ROT_MODEL, OP_ROT_SPEED, OP_ROT_HORN, OP_ROT_MIC, OP_ROT_BAL = 34, 35, 36, 37, 38, 39
 # 0.11.1 (owner): every preset has the scanner at 7.00 Hz (index 12 of 4.0 .. 22.0 in 0.25: byte (12 - 13) % 73 = 72), the
 # VIB1 / VIB2 / VIB3 depths at 6 / 9 / 12 (index 12, 18, 24 of 0 .. 12 in 0.5; each byte is index - default: 6, 6, 6), the
@@ -129,11 +127,8 @@ def main():
         p[OP_SC_HZ] = SC_HZ_BYTE
         p[OP_SC_V1], p[OP_SC_V2], p[OP_SC_V3] = SC_V_BYTES
         p[OP_TEMP] = TEMPS[tun]
-        p[OP_XTALK] = 1 if xt else 0
-        if xt:
-            p[OP_XT_FLOOR] = XT_FLOOR_BYTE
         effects(p, fx)
-        db = 20 * math.log10(ref / chord_rms(contrib, bars(up), xt))
+        db = 20 * math.log10(ref / chord_rms(contrib, bars(up), True))
         lv = max(1, min(127, 112 + int(round(2 * db)) + PEAK_TRIM.get(name if idx < len(BANK) else BANK[0][0], 0)))   # the copies: 001's trim
         levels.append((name, db, lv))
         rt, rs = fx.get("rvb", ("hall", 90))

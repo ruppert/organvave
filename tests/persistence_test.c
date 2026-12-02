@@ -68,7 +68,7 @@ int main(void)
     {
         uint8_t pk[ORG_PSIZE];
         apply_preset(2);
-        memcpy(pk, org_patch, ORG_PSIZE); pk[OP_TEMP] = 1; pk[OP_TUNING] = 70; pk[OP_XT_WIRE] = 9; pk[OP_SC_V3] = 5;
+        memcpy(pk, org_patch, ORG_PSIZE); pk[OP_TEMP] = 1; pk[OP_TUNING] = 70; pk[OP_SC_V3] = 5;
         org_set_patch(pk);
         TSEL->p[P_LEVEL] = 77; song.g[G_BPM] = 133;
         e0 = host_erases;

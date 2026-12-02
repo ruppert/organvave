@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Guilherme Ruppert (OrganVave) */
 /* Editor protocol: the organ patch (EDITOR_PROTOCOL.md "Organ patches", cmds 85, 86). The patch is eng_organ.c's
- * ORG_PSIZE bytes (OP_*: the drawbars of the three manuals, the tuning, the crosstalk; the rest reserved), each 0..127.
+ * ORG_PSIZE bytes (OP_*: the drawbars of the three manuals, the tuning; the rest reserved), each 0..127.
  * Targets: 0 the instrument's own patch (index 0), 2 a factory patch (0..ORG_NFACTORY-1, read only), 3 a user preset's
  * patch (0..UP_SLOTS-1, read only; the preset must be an organ one: rc 2 otherwise; one stored without its own patch
  * gives the first factory patch, as loading it does).

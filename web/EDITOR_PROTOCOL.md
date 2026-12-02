@@ -1036,7 +1036,7 @@ SURF = (3, 4, 10), ...
 The organ's sound is the **patch**: `ORG_PSIZE` (96 since 0.9.4; 64 before) bytes, every byte 0..127, of which the first 43 are used (`OP_*` in
 `eng_organ.c`): the nine drawbars of the upper manual (`OP_UB` 0..8, 0 = out, 8 = full: the 16' to 1' footages), the lower
 manual's (`OP_LB` 9..17) and the pedals' (`OP_PB` 18..26) nine, the tuning (`OP_TEMP` 27: 0 gear 60 Hz, 1 gear 50 Hz,
-2 equal temperament; since 0.9.7 the firmware does not read it: the tuning is fixed, 60 Hz gear and A 440, and the byte is kept), the crosstalk (`OP_XTALK` 28: 0 off, 1 setBfree's model), the percussion (`OP_PERC` 29: 0 off, 1 on;
+2 equal temperament; since 0.9.7 the firmware does not read it: the tuning is fixed, 60 Hz gear and A 440, and the byte is kept), the percussion (`OP_PERC` 29: 0 off, 1 on;
 `OP_PERC_SOFT` 30: 0 normal, which lowers the mix to 0.605 while on, 1 soft; `OP_PERC_FAST` 31: 0 slow, 4 s to -60 dB,
 1 fast, 1 s; `OP_PERC_SEL` 32: 0 the 4' second harmonic, 1 the 2 2/3' third), and the scanner (`OP_VIB` 33: 0 off, 1..3
 VIB 1..3, 4..6 CHO 1..3), and, from 0.3.0, the rotary speaker (`OP_ROT` 34: 0 off, 1 on; `OP_ROT_MODEL` 35: 0 CLASSIC,
@@ -1076,8 +1076,7 @@ longer, and the shorter 0.9.3 one is still accepted.
 | 60, 61 | ATK_MIN, ATK_MAX | 41, 5 / 41, 25 | the click burst's length, i x 16 / 5 samples, min and max (`env.click.minLength`, `maxLength`); shorter is a brighter click |
 | 62 | REL_MODEL | 4, 0 | the release envelope, as 58. **0.9.6**: the default is CLICK (step 0; was LINEAR, step 2, setBfree's own). A patch from 0.9.4 with the byte at 0 changes its release: it is now the click one, so the release level (63) is heard |
 | 63 | REL_LEVEL | 41, 20 | the release click level, i / 40 (`env.release.click.level`); it acts with the CLICK release model (the default since 0.9.5). **0.9.5**: the default step moved from 10 to 20 (0.5, setBfree's is 0.25) so the zero byte is the new default; a byte stored by 0.9.4 keeps its step but the step is 10 higher |
-| 64..67 | XT_COMP, XT_TRANS, XT_TSTRIP, XT_WIRE | 52, 31 / 0 / 31 / 31 | the crosstalk model's compartment, transformer, terminal strip and wiring levels (`osc.compartment-crosstalk`, `osc.transformer-crosstalk`, `osc.terminalstrip-crosstalk`, `osc.wiring-crosstalk`): step 0 is 0, step i > 0 is -2 (51 - i) dB (step 51 = 0 dB) |
-| 68, 69 | XT_FLOOR, XT_MIN | 52, 3 / 52, 0 | the contribution floor and minimum (`osc.contribution-floor`, `osc.contribution-min`), same ladder (default floor -96 dB, off) |
+| 28, 84, 85 | (reserved) | — | **0.15.0**: the old crosstalk switch (28) and the ATTACK / RELEASE GAIN (84, 85) are not read; the firmware reads them as 0 and writes 0. The crosstalk itself is always on since 0.15.0 (setBfree's model, built into RAM at start; its ladders are bytes 64..69, see the 0.15.0 note at the end) |
 | 70, 71 | PC_FAST, PC_SLOW | 100, 9 / 100, 39 | the percussion decay times (60 dB), 0.1 (i + 1) s (`perc.fastdecay`, `perc.slowdecay`) |
 | 72, 73 | PC_NORM, PC_SOFT | 13, 0 / 13, 6 | the percussion's normal and soft levels, -i dB below the gain (`perc.normalvol`, `perc.softvol`) |
 | 74 | PC_GAIN | 45, 22 | the percussion gain, i / 2 (`perc.gain`, default 11.0) |
@@ -1085,20 +1084,17 @@ longer, and the shorter 0.9.3 one is still accepted.
 | 77 | PC_TRIG | 10, 9 | the drawbar muted while the percussion is on: step 0 none, i > 0 the drawbar i - 1 (default the 1', `perc.trigger`) |
 | 78 | SC_HZ | 73, 13 | the scanner's rate, 4 + i / 4 Hz (`scanner.hz`, default 7.25) |
 | 79, 80, 81 | SC_V1, SC_V2, SC_V3 | 25, 6 / 25, 12 / 25, 18 | the vibrato / chorus depths, i / 2 samples (`scanner.modulation.v1..v3`) |
-| 84 | CLICK_GAIN | 41, 20 | **0.9.6**: the attack click's gain, i / 20 (0 .. 200 %, 100 % the default): the samples of the attack burst (CLICK model only). Above 100 % the burst gets a bump of 4 e (1 - e) times (gain - 1) (the attack louder); below, the burst is scaled and faded back over 8 samples (0 silences it) |
-| 85 | REL_GAIN | 41, 20 | **0.9.6**: the same for the release burst (CLICK release model): above 100 % the bump goes down (the release's gate is 1 - e, so its tail is louder); below 100 % the gate opens. Byte 84 held the gain of both clicks in 0.9.6's first build (not on an FM-1), so a patch with it set reads as the attack's gain only |
 | 82 | SPLIT | 2, 0 | **0.9.5**: the keyboard split, 0 off, 1 on: with it on, a note of the UPPER MIDI channel below the split point plays the lower manual and the pedals (the pedals' 32 keys, MIDI 24..55) and not the upper manual |
 | 83 | SPLIT_PT | 61, 19 | **0.9.5**: the split point, the lowest note of the upper manual, MIDI 36 + i (default step 19: G3, 55); the firmware ignores it while 82 is 0 |
 
-`OP_TEMP` 27 and `OP_XTALK` 28 are the other two settings of the page. The firmware's page switches `OP_XTALK` on when one of the crosstalk rows (64..69) is changed (the model does nothing with the switch off); the editor's sliders do not.
+`OP_TEMP` 27 is the other setting of the page (0.15.0: byte 28 is no longer read, see below).
 
 **0.9.5, the MIDI settings** are not part of the patch: GLO keeps them in the settings record (`set_bytes` rows 7..10: the channels of the upper manual (0 = ALL), the lower and the pedals (0 = off), the CC learned for each patch byte); the editor does not see them.
 
 The click envelopes `ORG_ATK` / `ORG_REL` in flash and in RAM are signed 16 bit, **Q14 since 0.9.6** (16384 = 1.0, so the click gain reaches 2.0). The render multiplies them with `>> 14`. **0.9.6 changes the sound of a patch from 0.9.5 that has the release model byte at 0**: it was LINEAR, and it is CLICK now (the release click level is heard). The other bytes keep their meaning. Not editable (setBfree has them but the instrument does not): the
-other tuning-gear and wheel-table options, the tone-generator's `osc.compartment` maps, the per-key taper and crosstalk lists
-(`osc.taper.*`, `osc.crosstalk.k*`), the keyboard maps and the swell's and the key compression's coefficients; the sound of the
-key compression follows the factory settings. The crosstalk table is built in RAM (10 752 entries) when a setting leaves the
-defaults: a setting that asks for more entries raises the contribution floor until it fits. The table is replaced only while no key holds it.
+other tuning-gear and wheel-table options, the tone-generator's `osc.compartment` maps, the per-key taper
+(`osc.taper.*`), the keyboard maps and the swell's and the key compression's coefficients; the sound of the
+key compression follows the factory settings.
 
 Version 0.2.0 gave meaning to bytes 29..33, which 0.1.0 kept at 0: a patch from 0.1.0 (a user preset, the autosave, a
 factory patch) reads them as 0, so it sounds as it did (the percussion and the vibrato off). Version 0.3.0 gave meaning to
@@ -1434,3 +1430,12 @@ factory bank has GAIN 0 where the drive was off, so its sounds are the same. The
 0.13.0, the rotary's ramps: `OP_ROT_HRAMP` 55 and `OP_ROT_DRAMP` 56 are the acceleration times only (the horn's, the drum's: the index is the same as before). The decelerations have their own indices: `OP_ROT_HDEC` 94 (the horn, c9: index 4 is 3.0 s, setBfree's 0.321 s) and `OP_ROT_DDEC` 95 (the drum, index 4 is 1.37 s, setBfree's 1.371 s), each 0..8, x1.4 a step like the others. Until 0.13.0 one index set both times (the horn's deceleration was twice its acceleration at index 4, the drum's was not tied to its own). Migration: a patch, user preset, sound file or editor patch stored before 0.13.0 has 94 and 95 at 0, so its decelerations play at index 4 whatever its acceleration: a patch with a non-default acceleration index changes its deceleration. Nothing is migrated (the stored bytes keep their values). The ROTARY page has the four ramp rows: HORN RAMP UP, HORN RAMP DOWN, DRUM RAMP UP, DRUM RAMP DOWN. The record is 96 bytes; `OP_ROT_MICD` 93 (the mic distance) and 94, 95 are sent by the editor in one frame since 0.13.0 (before, the editor left 93 out).
 
 0.14.0: the CLOSE mic is 18 cm (it was 22 cm in 0.13.0, 16 and 9 cm before that in the work): the same byte 93, the same record; only the CLOSE tables changed. Patches stored with 93 at 1 sound closer to the mics of setBfree's 18 cm.
+
+**0.15.0 ports setBfree's crosstalk again and removes the ATTACK / RELEASE GAIN (owner).** The crosstalk is setBfree's
+model (its own contributions, the terminal mix, the key crosstalk, the floor and the minimum), in single precision, built into
+RAM when the organ starts and kept for every key down with it. Its six settings come in the bytes 64..69 in a later version
+(0.16.0, PRESET SETTINGS); until then they are reserved: the firmware reads them as 0 and does not write them. The old switch
+(28) and the click gains (84, 85, 0.9.6) are reserved too: the firmware reads them as 0 and does not write them, and the editor
+does not send or show them. Patches, user presets and sound files that stored a click gain sound as with the gains at 100 %
+(the click's own levels, bytes 58..63, are unchanged). Patches that stored the old crosstalk switch (28) off now sound with the
+crosstalk on, as setBfree's default.

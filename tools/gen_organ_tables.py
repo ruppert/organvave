@@ -11,12 +11,13 @@ DIR/sbf_ref dump tools/setbfree_ref/tonegen_dump.txt (glibc's rand(): the click 
 
 The tables (FS 44100, the firmware's and the reference's rate):
   ORG_WINC[3][91]    the wheels' 32-bit DDS increments: [0] gear 60 Hz, [1] gear 50 Hz, [2] equal temperament
-  ORG_KC, ORG_KC_OFF the keys' contributions, crosstalk on (setBfree's default model, complete since 0.11.0: no entry pruned;
-                     0.9.36 .. 0.10.x dropped a key's entries more than 40 dB under its strongest for the CPU): for key k the entries
-                     ORG_KC[ORG_KC_OFF[k] .. ORG_KC_OFF[k + 1] - 1]; keys 0..63 the upper manual (the lower manual is
-                     the same on buses + 9), 64..95 the pedals (setBfree's keys 128..159)
-  ORG_KCX, ORG_KCX_OFF the same with the crosstalk off (compartment, terminal strip and wiring at 0)
-                     an entry: wheel (1..91) << 25 | bus (0..26) << 20 | level (Q18, under 4.0)
+  ORG_KCX, ORG_KCX_OFF the keys' taper: the contributions with the crosstalk off (compartment, terminal strip and wiring at
+                     0), which is the input of the crosstalk model (firmware/src/eng_organ_xt.c): for key k the entries
+                     ORG_KCX[ORG_KCX_OFF[k] .. ORG_KCX_OFF[k + 1] - 1]; keys 0..63 the upper manual (the lower manual is
+                     the same on buses + 9), 64..95 the pedals (setBfree's keys 128..159). An entry: wheel
+                     (1..91) << 25 | bus (0..26) << 20 | level (Q18, under 4.0)
+  ORG_XT_PAIR, ORG_XT_TRE, ORG_XT_TRW, ORG_XT_TSE, ORG_XT_TSW  the terminals' neighbours (setBfree's wheelPairs, the
+                     transformer rows, the terminal strip), by wheel; 0 none (the dump's topo lines)
   ORG_ATK[8][128], ORG_REL[8][128]  the attack (the contact click) and release envelopes, signed Q14 (16384 = 1.0)
   ORG_KEYCOMPF[128] the key compression's gain per keys down, single precision (0.11.0)
   ORG_SWELL_TC       the swell's one-pole smoothing per sample, Q16
@@ -104,12 +105,8 @@ def check_envelopes(d):
         p += 2 + rb
 
 
-XT_PRUNE = 0          # 0.11.0 (owner: setBfree's crosstalk, complete): 0 keeps every entry; 0.9.36's prune was 100 (40 dB)
-
-
-def pack(contrib, prune=False):
-    """setBfree key numbers 0..63 and 128..159 -> table keys 0..95; returns (entries, offsets). prune: drop a key's entries more
-    than 40 dB under its strongest (q * 100 < its max: the same rule as eng_organ.c org_xt_build)"""
+def pack(contrib):
+    """setBfree key numbers 0..63 and 128..159 -> table keys 0..95; returns (entries, offsets)"""
     by = [[] for _ in range(96)]
     for k, w, b, v in contrib:
         if k < 64:
@@ -124,9 +121,6 @@ def pack(contrib, prune=False):
         by[kk].append((w << 25) | (b << 20) | q)
     ent, off = [], [0]
     for lst in by:
-        if prune and lst:
-            qmax = max(e & 0xFFFFF for e in lst)
-            lst = [e for e in lst if (e & 0xFFFFF) * XT_PRUNE >= qmax]
         ent += lst
         off.append(len(ent))
     return ent, off
@@ -169,21 +163,15 @@ def main():
     L.append("};")
     for w in range(1, 92):
         assert abs(d["wheel"][w][3] - 1.0) < 1e-9, "wheel attenuation is not 1: the firmware assumes setBfree's default"
-    for tag, key in (("ORG_KC", "contrib"), ("ORG_KCX", "contribnx")):
-        ent, off = pack(d[key], prune=(tag == "ORG_KC" and XT_PRUNE > 0))
-        L.append("")
-        L.append("/* %s: %d contributions; an entry: wheel << 25 | bus << 20 | level Q18 */" %
-                 ("crosstalk on" if tag == "ORG_KC" else "crosstalk off", len(ent)))
-        L.append("static const uint16_t %s_OFF[97] = {" % tag)
-        L += rows("", "", off, 12)
-        L.append("};")
-        L.append("static const uint32_t %s[%d] = {" % (tag, len(ent)))
-        L += rows("", "", ent, 6, "{}u")         # decimal: a hex word in 0x02xxxxxx reads as the XIP window to tools/build.py
-        L.append("};")
-        # 0.11.0: the same levels in single precision (Q18 units, exact): the per-sample sums are float (eng_organ.c)
-        L.append("static const float %sF[%d] = {" % (tag, len(ent)))
-        L += rows("", "", [(e & 0xFFFFF) for e in ent], 6, "{}.0f")
-        L.append("};")
+    ent, off = pack(d["contribnx"])
+    L.append("")
+    L.append("/* ORG_KCX: %d taper entries (the crosstalk off); an entry: wheel << 25 | bus << 20 | level Q18 */" % len(ent))
+    L.append("static const uint16_t ORG_KCX_OFF[97] = {")
+    L += rows("", "", off, 12)
+    L.append("};")
+    L.append("static const uint32_t ORG_KCX[%d] = {" % len(ent))
+    L += rows("", "", ent, 6, "{}u")         # decimal: a hex word in 0x02xxxxxx reads as the XIP window to tools/build.py
+    L.append("};")
     for tag, key in (("ORG_ATK", "attack"), ("ORG_REL", "release")):
         L.append("")
         L.append("/* %s envelopes, signed Q14 (16384 = 1.0), one per active-list slot & 7 */" % key)
@@ -216,11 +204,6 @@ def main():
     dec = [int(round(65536 * 10 ** (-96.0 / (FS * 0.1 * (n + 1))))) for n in range(100)]
     assert dec[9] == 65208 and dec[39] == 65454, (dec[9], dec[39])
     L += rows("", "", dec, 12)
-    L.append("};")
-    L.append("")
-    L.append("/* the crosstalk ladder (ADVANCED EDIT): index 0 off, then -100 .. 0 dB in 2 dB steps (index 51 is 1.0), Q24 */")
-    L.append("static const uint32_t ORG_XT_G[52] = {")
-    L += rows("", "", [0] + [int(round((1 << 24) * 10 ** (-(51 - j) * 2 / 20.0))) for j in range(1, 52)], 8, "{}u")
     L.append("};")
     L.append("")
     L.append("/* the percussion's level steps, 0 .. -12 dB in 1 dB steps: gain * 2^23, so that (osc.perc.gain * 2) * entry is the envelope's start, Q24 */")

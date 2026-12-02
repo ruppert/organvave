@@ -436,12 +436,10 @@ static void scr_voice(void)
 {
     header("VOICE", "ALL PRESETS");
     amp_knob(36, 92, "CLICK", 50, "5", 1);
-    amp_knob(92, 92, "CROSSTALK", 20, "2", 0);
     amp_knob(148, 92, "TUNING", 0, "60 HZ", 0);
     amp_knob(204, 92, "LEVEL", 75, "0 DB", 0);
     ltext(14, 168, &AF_X, "TUNING: 60 HZ / 50 HZ GEARS, OR EQUAL", C_DIM, C_PANEL);
     ltext(14, 182, &AF_X, "CLICK: THE KEY CONTACTS' BOUNCE", C_DIM, C_PANEL);
-    ltext(14, 196, &AF_X, "CROSSTALK: THE GENERATOR'S LEAKAGE ON A KEY", C_DIM, C_PANEL);
     footer("HOME: BACK");
 }
 

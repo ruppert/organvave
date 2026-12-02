@@ -11,7 +11,7 @@
 #                   that never ends, a hang), the voice budget, the host CPU per sample against tests/cpu_baseline.txt.
 #                   GOLDEN_UPDATE=1 / BUDGET_UPDATE=1 rewrite them: merge only the lines you mean to change.
 # target cost (tests/target_budget.py): the render loops in the pi32v2 disassembly against tests/target_budget.txt.
-# the organ: tests/organ_test.c (the tone generator against numbers from setBfree's: tools/setbfree_ref/compare.py).
+# the organ: tests/organ_test.c (the tone generator against numbers from setBfree's: tools/setbfree_ref/compare.py; 0.15.0: setBfree's crosstalk, the table and its check).
 # the instrument: tests/organ_app_test.c (the screens, PRESETS, SAVE, GLO, the keys), fx_test.c (reverbs, delays,
 #                   choruses, TUBE, OUTPUT), speaker_test.c (SPEAKER EQ),
 #                   audio_test.c (overload protection, fades, DMA diagnostics).
@@ -93,9 +93,9 @@ run "the organ's app: HOME and DRAWBARS (the knobs, SELECT, a knob on HOME), PRE
 $HC -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_organ_test" tests/smk_organ_test.c -lm
 run "SMK-37 port: the organ's mapping (smk37-port.yaml): the outer keys, the pads (drawbar sets, switches, their lights), the faders (banks, soft takeover), the mod wheel, the pedal, < >, the diagnostics page, the knobs" "$OUT/smk_organ_test"
 $HC -O2 -o "$OUT/organ_test" tests/organ_test.c -lm
-run "the organ's tone generator against setBfree: the temperaments' wheels, the footages, the drawbar law, nine cases' levels and attacks (clicks, crosstalk, key compression, swell), bounds, silence" "$OUT/organ_test"
+run "the organ's tone generator against setBfree: the temperaments' wheels, the footages, the drawbar law, the click case (no crosstalk), the percussion, bounds, silence" "$OUT/organ_test"
 $HC -O2 -o "$OUT/organ_adv_test" tests/organ_adv_test.c -lm
-run "ADVANCED EDIT: the builders against setBfree (the default tables, crosstalk settings, click envelopes), the RAM table's key accounting, tuning, percussion and scanner bytes" "$OUT/organ_adv_test"
+run "ADVANCED EDIT: the click envelopes against setBfree (defaults and the click settings), the reserved bytes, tuning, percussion and scanner bytes" "$OUT/organ_adv_test"
 $HC -O2 -o "$OUT/organ_route_test" tests/organ_route_test.c -lm
 run "the scanner routing (0.10.2): the upper and the lower manual through the one scanner by their own switch, the pedals dry, exact against the scanner off" "$OUT/organ_route_test"
 $HC -O2 -o "$OUT/drive_test" tests/drive_test.c -lm

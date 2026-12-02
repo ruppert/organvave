@@ -369,6 +369,7 @@ designed one; the static budget of the new functions.
 | 0.9.x | further betas |
 | 0.13.0 | the rotary: MIC ANGLE (WIDTH renamed), MIC DISTANCE (NORMAL 42 cm, CLOSE 18 cm, its tables from setBfree at that distance), and separate decelerations for the horn and the drum (HORN RAMP DOWN, DRUM RAMP DOWN: own indices, bytes 94 and 95; the ramps are four rows). The record is 96 bytes; the editor now sends the bytes 93..95 |
 | 0.14.0 | the rotary's CLOSE mic at 18 cm (was 22 cm); the same byte and tables from setBfree at that distance |
+| 0.15.0 | setBfree's crosstalk again, ported in single precision (`eng_organ_xt.c`, built once at start: 10687 contributions, as setBfree's dump); the ATTACK / RELEASE GAIN and the 0.9.36 reduction are gone; the six crosstalk settings come in 0.16.0 |
 | 1.0.0 | after the owner tests it on the hardware |
 
 ## Phase 1 findings

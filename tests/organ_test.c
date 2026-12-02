@@ -9,9 +9,11 @@
  * 1. tuning: the three temperaments' wheels are setBfree's (wheel 65, E6: 1318.209, 1320.000, 1318.510 Hz).
  * 2. drawbars: each footage alone on C4 gives setBfree's wheel; the level of 8' at 8, 4 and 1 is setBfree's
  *    (linear: 8 -> 4 = -6.02 dB).
- * 3. the cases of compare.py (one key, with and without crosstalk; chords at 888888888, equal and 50 Hz; ten keys
- *    under key compression; a run of overlapping keys; a key repeated fast; the swell at 0.25): the rms of the whole
- *    render within 0.01 dB of setBfree's, the first fragment's (the attack: the contact click envelope) within 0.05 dB.
+ * 3. the cases of compare.py (one key; chords at 888888888, equal and 50 Hz; ten keys under key compression; a run of
+ *    overlapping keys; a key repeated fast; the swell at 0.25), with setBfree's crosstalk: the rms of the whole render
+ *    within 0.01 dB of setBfree's, the first fragment's (the attack: the contact click envelope) within 0.05 dB.
+ * 5. setBfree's crosstalk model: the table the start builds (eng_organ_xt.c) holds setBfree's contributions (the dump's
+ *    contrib lines, tools/setbfree_ref/tonegen_dump.txt): the same wheels and buses per key, the levels within 1e-4.
  *    (Measured: within 0.002 dB and 0.04 dB; the waveforms agree at 56 to 68 dB SNR over the first 2048 samples.)
  * 4. bounds: every key of the three manuals at full drawbars never overflows; silence is exact 0. */
 #include <stdio.h>
@@ -101,9 +103,7 @@ static double freq_zc(const float *y, uint32_t n)
 
 /* render a case as sbf_ref does: key events at fragment starts (times in s); temp 1 gear 60, 2 gear 50, 0 equal
  * (sbf_ref's TEMP); returns the samples written to y (at most cap) */
-static int full_xt;                     /* 0.9.36: 1 setBfree's full crosstalk (the RAM table built without the prune, every wheel
-                                         * interpolated) for the comparison; 0 the firmware's reduced crosstalk */
-static uint32_t render_case(const char *bar, double secs, const char *events, int temp, int xt, double swell, float *y,
+static uint32_t render_case(const char *bar, double secs, const char *events, int temp, double swell, float *y,
                             uint32_t cap)
 {
     uint32_t n, p, ei = 0, ne = 0;
@@ -112,9 +112,6 @@ static uint32_t render_case(const char *bar, double secs, const char *events, in
     char *ev = strdup(events), *s;
     org_init();
     org.temp = (uint8_t)(temp == 1 ? 0 : temp == 2 ? 1 : 2);
-    org.xtalk = (uint8_t)xt;
-    org.xt_use = full_xt ? 2u : 1u;
-    org_faint = full_xt ? 0 : 130;
     org.swell = (uint16_t)(swell * 32768);
     org.sw = (int32_t)org.swell << 9;                               /* (the reference starts at its swell) */
     bars(bar);
@@ -149,7 +146,7 @@ static int render_main(int argc, char **argv)
     FILE *f;
     if (argc < 6)
         return 2;
-    n = render_case(argv[3], atof(argv[4]), argv[5], getenv("TEMP") ? atoi(getenv("TEMP")) : 1, getenv("NOXT") ? 0 : 1,
+    n = render_case(argv[3], atof(argv[4]), argv[5], getenv("TEMP") ? atoi(getenv("TEMP")) : 1,
                     getenv("SWELL") ? atof(getenv("SWELL")) : 1.0, y, NELEM(y));
     f = fopen(argv[2], "wb");
     if (!f)
@@ -176,7 +173,6 @@ int main(int argc, char **argv)
             double f;
             org_init();
             org.temp = (uint8_t)t;
-            org.xtalk = 0;
             bars("000000800");
             org_key(24, 1);
             run(buf, N1);
@@ -197,7 +193,6 @@ int main(int argc, char **argv)
         for (b = 0; b < 9; b++) {
             double f;
             org_init();
-            org.xtalk = 0;
             bars(bar[b]);
             org_key(24, 1);
             run(buf, N1);
@@ -213,23 +208,21 @@ int main(int argc, char **argv)
             check(what, worst < 0.02);
         }
         org_init();
-        org.xtalk = 0;
         bars("004000000");
         org_key(24, 1);
         run(buf, N1);
         r4 = rms(buf + 1024, N1 - 1024);
         org_init();
-        org.xtalk = 0;
         bars("001000000");
         org_key(24, 1);
         run(buf, N1);
         r1 = rms(buf + 1024, N1 - 1024);
         {
             char what[120];
-            snprintf(what, sizeof what, "drawbar law: 8' at 4 is %.2f dB, at 1 %.2f dB (linear: -6.02, -18.06); 8' at 8 rms %.4f (0.7071)",
+            snprintf(what, sizeof what, "drawbar law: 8' at 4 is %.2f dB, at 1 %.2f dB (linear: -6.02, -18.06); 8' at 8 rms %.5f (setBfree's 0.70047)",
                      20 * log10(r4 / r8), 20 * log10(r1 / r8), r8);
             check(what, fabs(20 * log10(r4 / r8) + 6.02) < 0.02 && fabs(20 * log10(r1 / r8) + 18.06) < 0.05 &&
-                        fabs(r8 - 0.70711) < 0.001);
+                        fabs(r8 - 0.70047) < 0.0005);
         }
     }
 
@@ -238,22 +231,21 @@ int main(int argc, char **argv)
         static const struct {
             const char *name, *bars, *ev;
             double secs;
-            int temp, xt;
+            int temp;
             double swell, rms, atk;
         } C[] = {
-            {"one key 888000000", "888000000", "0.0:+24,0.5:-24", 0.75, 1, 1, 1.0, 1.019758, 0.278283},
-            {"one key, no crosstalk", "888000000", "0.0:+24,0.5:-24", 0.75, 1, 0, 1.0, 1.000205, 0.536989},
-            {"C major 888888888", "888888888", "0.0:+24,0.0:+28,0.0:+31,0.0:+36,0.5:-24,0.5:-28,0.5:-31,0.5:-36", 0.75, 1, 1,
+            {"one key 888000000", "888000000", "0.0:+24,0.5:-24", 0.75, 1, 1.0, 1.019758, 0.278283},
+            {"C major 888888888", "888888888", "0.0:+24,0.0:+28,0.0:+31,0.0:+36,0.5:-24,0.5:-28,0.5:-31,0.5:-36", 0.75, 1,
              1.0, 3.721008, 2.142158},
-            {"C major 838000000 equal", "838000000", "0.0:+24,0.0:+28,0.0:+31,0.5:-24,0.5:-28,0.5:-31", 0.75, 0, 1, 1.0,
+            {"C major 838000000 equal", "838000000", "0.0:+24,0.0:+28,0.0:+31,0.5:-24,0.5:-28,0.5:-31", 0.75, 0, 1.0,
              1.239285, 0.551626},
-            {"C major 008080400 gear 50", "008080400", "0.0:+24,0.0:+28,0.0:+31,0.5:-24,0.5:-28,0.5:-31", 0.75, 2, 1, 1.0,
+            {"C major 008080400 gear 50", "008080400", "0.0:+24,0.0:+28,0.0:+31,0.5:-24,0.5:-28,0.5:-31", 0.75, 2, 1.0,
              1.202469, 0.741430},
             {"ten keys (key compression)", "888000000",
-             "0.0:+20,0.0:+22,0.0:+24,0.0:+26,0.0:+28,0.0:+30,0.0:+32,0.0:+34,0.0:+36,0.0:+38", 0.75, 1, 1, 1.0, 2.621038, 2.322433},
-            {"a run of overlapping keys", "888800000", 0, 1.0, 1, 1, 1.0, 1.431567, 0.443179},
-            {"a key repeated fast", "008000000", 0, 0.5, 1, 1, 1.0, 0.348171, 0.467885},
-            {"swell 0.25", "888000000", "0.0:+24", 0.5, 1, 1, 0.25, 0.311813, 0.069571},
+             "0.0:+20,0.0:+22,0.0:+24,0.0:+26,0.0:+28,0.0:+30,0.0:+32,0.0:+34,0.0:+36,0.0:+38", 0.75, 1, 1.0, 2.621038, 2.322433},
+            {"a run of overlapping keys", "888800000", 0, 1.0, 1, 1.0, 1.431567, 0.443179},
+            {"a key repeated fast", "008000000", 0, 0.5, 1, 1.0, 0.348171, 0.467885},
+            {"swell 0.25", "888000000", "0.0:+24", 0.5, 1, 0.25, 0.311813, 0.069571},
         };
         static char run_ev[2048], rep_ev[1024];
         static float y[44100];
@@ -264,16 +256,10 @@ int main(int argc, char **argv)
         p = rep_ev;
         for (i = 0; i < 12; i++)
             p += sprintf(p, "%s%.3f:+33,%.3f:-33", i ? "," : "", 0.02 * i, 0.02 * i + 0.01);
-        static const uint8_t ZP[ORG_PSIZE];
-        double wr = 0, wa = 0;
-        org_xt_prune = 0;                       /* setBfree's full model in the RAM table, for the exact comparison */
-        (void)org_xt_build(ZP);
-        org_xt_prune = 1;
-        full_xt = 1;
         for (i = 0; i < NELEM(C); i++) {
             char what[140];
             double r, ra, dr, da;
-            n = render_case(C[i].bars, C[i].secs, C[i].ev ? C[i].ev : i == 6 ? run_ev : rep_ev, C[i].temp, C[i].xt,
+            n = render_case(C[i].bars, C[i].secs, C[i].ev ? C[i].ev : i == 5 ? run_ev : rep_ev, C[i].temp,
                             C[i].swell, y, NELEM(y));
             r = rms(y, n);
             ra = rms(y, 128);
@@ -282,23 +268,21 @@ int main(int argc, char **argv)
             snprintf(what, sizeof what, "%-28s rms %+.4f dB, attack fragment %+.3f dB from setBfree's", C[i].name, dr, da);
             check(what, fabs(dr) < 0.01 && fabs(da) < 0.05);
         }
-        full_xt = 0;                            /* the firmware's reduced crosstalk (0.9.36): near setBfree's */
-        for (i = 0; i < NELEM(C); i++) {
-            double r, ra, dr, da;
-            n = render_case(C[i].bars, C[i].secs, C[i].ev ? C[i].ev : i == 6 ? run_ev : rep_ev, C[i].temp, C[i].xt,
-                            C[i].swell, y, NELEM(y));
-            r = rms(y, n);
-            ra = rms(y, 128);
-            dr = fabs(20 * log10(r / C[i].rms));
-            da = fabs(20 * log10(ra / C[i].atk));
-            wr = dr > wr ? dr : wr;
-            wa = da > wa ? da : wa;
-        }
-        {
-            char what[160];
-            snprintf(what, sizeof what, "the reduced crosstalk (0.9.36) in the nine cases: rms within %.3f dB, attack within %.3f dB of setBfree's (0.5 allowed)", wr, wa);
-            check(what, wr < 0.5 && wa < 0.5);
-        }
+    }
+
+    /* 5. setBfree's crosstalk model, as the table the start builds (eng_organ_xt.c): tools/setbfree_ref/tonegen_dump.txt
+     * has 10687 contributions; none is dropped for lack of room, and key 24's wheel 1 on bus 3 is setBfree's 0.02 */
+    {
+        uint32_t n, boff, i;
+        float lv = 0;
+        const uint32_t *c;
+        org_init();
+        c = org_contrib(24, &n, &boff);
+        for (i = 0; i < n; i++)
+            if ((c[i] >> 25) == 1 && ((c[i] >> 20) & 31u) == 3)
+                lv = (float)(c[i] & 0xFFFFFu) / 262144.0f;
+        check("the crosstalk table: 10687 entries (setBfree's model), none dropped", org_xt_off[96] == 10687 && org_xt_over == 0);
+        check("the crosstalk table: key 24, wheel 1 on bus 3 at setBfree's 0.02", fabs(lv - 0.02) < 1e-4);
     }
 
     /* 6. silence is exact */
@@ -359,7 +343,6 @@ int main(int argc, char **argv)
                 int32_t t[CTL];
                 double p1;
                 org_init();
-                org.xtalk = 0;
                 bars("000000000");
                 org.perc = 1;
                 org.psoft = (uint8_t)soft;
@@ -383,7 +366,6 @@ int main(int argc, char **argv)
             /* the start: 11.0 normal, 5.5132 soft (the same block, so their ratio is setBfree's 0.5012) */
             org_init();
             org.perc = 1;
-            org.xtalk = 0;
             bars("000000000");
             org_key(24, 1);
             {
@@ -394,7 +376,6 @@ int main(int argc, char **argv)
             org_init();
             org.perc = 1;
             org.psoft = 1;
-            org.xtalk = 0;
             bars("000000000");
             org_key(24, 1);
             {
@@ -431,7 +412,6 @@ int main(int argc, char **argv)
             uint32_t i, sum_on = 0, sum_off = 0;
             int32_t t[CTL] = {0};
             org_init();
-            org.xtalk = 0;
             bars("000000008");
             org.perc = 1;
             org_key(24, 1);
@@ -439,7 +419,6 @@ int main(int argc, char **argv)
             for (i = 0; i < org.nacl; i++)
                 sum_on += (uint32_t)org.w[org.acl[i]].sum;
             org_init();
-            org.xtalk = 0;
             bars("000000008");
             org_key(24, 1);
             org_render(t, CTL);
@@ -455,7 +434,6 @@ int main(int argc, char **argv)
                 char what[120];
                 double f, rr;
                 org_init();
-                org.xtalk = 0;
                 bars("000000000");
                 org.perc = 1;
                 org.psel = (uint8_t)sel;

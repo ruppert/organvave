@@ -5,7 +5,7 @@ tools/gen_organ_presets.py -> firmware/src/eng_organ_presets.h.
 
 A preset: its name (no trademarks, no artists), the upper drawbars as the console writes them ("88 8000 000": 16' 5 1/3'
 8' | 4' 2 2/3' 2' 1 3/5' | 1 1/3' 1'), the lower and the pedal drawbars (0.4.0 plays them; stored now), the tuning
-("gear60", "gear50", "equal"), the crosstalk (setBfree's model on or off) and the reverb send (0..127). The level is not
+("gear60", "gear50", "equal"), the crosstalk (setBfree's model on or off; 0.15.0: not written until the port) and the reverb send (0..127). The level is not
 written here: the generator sets it so that every preset's C major chord (C4 E4 G4) is as loud as JAZZ's at 0 dB.
 
 From 0.3.0 a preset may carry a last field, a dict of effects (absent: both off):

@@ -325,7 +325,7 @@ static void web_frame(void)
     master_poll();
     felucca_dbg.ui_frames++;
     UI_INPUT();
-    org_adv_poll();                                       /* main.c: the click, crosstalk and tuning tables the patch asks for (the browser build had none) */
+    org_adv_poll();                                       /* main.c: the click tables the patch asks for (the browser build had none) */
     settings_poll();
     autosave_poll();
     UI_LEDS();
@@ -520,14 +520,13 @@ EXPORT uint32_t web_smk_pad_rgb(uint32_t p) { return p < PADLED_N ? padled_rgb[p
 
 /* for the test and the bench (web/emu/emu_test.mjs): a heavy song straight into the instrument: POLY, 4-note chords
  * on all 16 steps, held, every FX on. PLAY is the page's (or the test's) to press */
-EXPORT void web_test_heavy(void)            /* the organ at its heaviest: the nine upper drawbars out, the crosstalk on,
-                                            * eight keys down (emu_test.mjs's cost check and native_check.c) */
+EXPORT void web_test_heavy(void)            /* the organ at its heaviest: the nine upper drawbars out, eight keys down
+                                            * (emu_test.mjs's cost check and native_check.c) */
 {
     static const uint8_t NOTES[8] = {48, 52, 55, 59, 60, 64, 67, 71};
     uint32_t i;                                 /* (no preset: a preset change releases the keys, panic_req) */
     for (i = 0; i < 9u; i++)
         org_set(OP_UB + i, 8u);
-    org_set(OP_XTALK, 1u);
     for (i = 0; i < 8u; i++)
         trk_note_on(&trk[0], NOTES[i], 100);
     ui.force = 1;
