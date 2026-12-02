@@ -167,9 +167,9 @@ ok(byId("dtype").value === "3" && Number(byId("dtreb").value) === 2 && Number(by
 
 
 // ---- 3d: ADVANCED EDIT (0.9.4): the bytes 57..83 go to the instrument (the second frame carries bytes 48..83; 0.9.5 adds the split, 82 and 83), and read back
-// (0.15.0: the crosstalk and the click gains are gone: their bytes 28, 64..69, 84 and 85 are reserved)
+// (0.15.0: the old crosstalk switch 28 and the click gains 84 and 85 are reserved; 0.16.0: 64..69 are live)
 const advc = (op) => P.ADVC.find((c) => c.op === op);
-ok(P.ADVC.length === 21 && new Set(P.ADVC.map((c) => c.op)).size === 21 && P.ADVC.every((c) => c.op >= 57 && c.op <= 83 && (c.op < 64 || c.op > 69)), "advanced: 21 sliders, one for each of the bytes 57..83 except the reserved 64..69");
+ok(P.ADVC.length === 27 && new Set(P.ADVC.map((c) => c.op)).size === 27 && P.ADVC.every((c) => c.op >= 57 && c.op <= 83 && c.op !== 84), "advanced: 27 sliders, one for each of the bytes 57..83 (the crosstalk 64..69 too; 84 reserved)");
 { // (the patch read is the factory's, so the zeros are set here, and the patch restored)
   const keep = P.patch.slice(); P.patch = P.patch.map(() => 0); P.showPatch();
   ok(P.ADVC.every((c) => Number(c.inp.value) === c.d), "advanced: a patch of zeros shows every default (the middle of the step)");

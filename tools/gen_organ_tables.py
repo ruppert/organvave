@@ -233,6 +233,27 @@ def main():
     L.append("    " + ", ".join("%.9ef" % math.sin(2.0 * math.pi * k / 1024.0) for k in range(1025)).replace(", ", ",\n    ", 0))
     L.append("};")
     L.append("")
+    # 0.16.0: the six crosstalk settings (patch bytes 64..69, PRESET SETTINGS): the linear level of each step, single precision.
+    # Compartment, terminal strip, wiring: 0 .. -60 dB in 2 dB steps (step k is -2k dB; the default step 20 is -40 dB).
+    # Transformer: off (step 0), then -58 .. 0 dB (step k is -2(30 - k) dB; the default is off).
+    # Floor: -120 .. -60 dB (step k is -120 + 2k dB; the default step 12 is setBfree's 0.0000158, -96 dB).
+    # Minimum: off (step 0), then -120 .. -62 dB (step k is -120 + 2(k - 1) dB; the default is off).
+    xtl = [[10 ** (-k / 10.0) for k in range(31)],
+           [0.0] + [10 ** (-(30 - k) / 10.0) for k in range(1, 31)],
+           [10 ** (-k / 10.0) for k in range(31)],
+           [10 ** (-k / 10.0) for k in range(31)],
+           [10 ** ((-120 + 2 * k) / 20.0) for k in range(31)],
+           [0.0] + [10 ** ((-120 + 2 * (k - 1)) / 20.0) for k in range(1, 31)]]
+    xtl[4][12] = 0.0000158                                    # setBfree's floor (the literal of its defaultCrosstalk)
+    assert abs(xtl[0][20] - 0.01) < 1e-12 and xtl[1][0] == 0.0 and xtl[2][20] == xtl[0][20] and xtl[3][20] == xtl[0][20]
+    assert xtl[5][0] == 0.0 and abs(xtl[4][12] - 0.0000158) < 1e-12
+    L.append("/* ORG_XT_LV[6][31]: the crosstalk settings' linear levels (patch bytes 64..69: compartment, transformer, terminal strip,")
+    L.append("   wiring, floor, minimum), each step of its ladder (eng_organ.c ORG_ADV: the defaults are index 20, 0, 20, 20, 12, 0) */")
+    L.append("static const float ORG_XT_LV[6][31] = {")
+    for row in xtl:
+        L.append("    {" + ", ".join("%.9ef" % v for v in row) + "},")
+    L.append("};")
+    L.append("")
     L.append("#endif")
     open(OUT, "w").write("\n".join(L) + "\n")
     print("wrote", os.path.relpath(OUT))

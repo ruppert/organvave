@@ -40,6 +40,7 @@ after the real console's panel), the presets, the tests and the milestones:
 | 0.9.9 | the first factory preset JAZZ B3 (888, Leslie slow, percussion third, ROOM reverb); FULL ORGAN second with less reverb; each preset sets its reverb type and size |
 | 0.9.10 | power-on always starts from the first factory preset (the autosave is written but not restored) |
 | 0.15.0 | setBfree's crosstalk again (float, the FPU); the ATTACK / RELEASE GAIN removed |
+| 0.16.0 | the crosstalk's six settings on PRESET SETTINGS (setBfree's defaults) |
 | 1.0.0 | after it has been tested on the hardware |
 
 ## Building and developing

@@ -148,6 +148,7 @@ static void org_init(void)
     for (i = 0; i < ORG_NWHEEL; i++)
         org.w[i].acl = -1;
     (void)org_xt_build(&ORG_XTP_DEF);                       /* setBfree's crosstalk model, the defaults (eng_organ_xt.c) */
+    memset(org_xt_b, 0, sizeof org_xt_b);                  /* the settings the table holds: the defaults (bytes 0) */
     org.ptrig = 8;
     org.pbusa = 3;
     org.pbusb = 4;
@@ -626,7 +627,12 @@ enum {
     OP_ATK_MAX = 61,            /* osc.attack.click.maxlength: the longest, 62.5 % */
     OP_REL_MODEL = 62,          /* osc.release.model: 0 CLICK (default since 0.9.5; setBfree's is LINEAR), 1 COSINE, 2 LINEAR, 3 SHELF */
     OP_REL_LEVEL = 63,          /* osc.release.click.level: 0 .. 100 % in 2.5 % steps, 50 % the default (0.9.5: twice setBfree's 25 %; acts with the CLICK model) */
-    /* 64..69: reserved (the crosstalk ladders, 0.9.x .. 0.14.x; not read since 0.15.0) */
+    OP_XT_COMP = 64,            /* (0.16.0) the crosstalk's compartment: a terminal's share to its pair, 0 .. -60 dB in 2 dB steps; 0 the default (-40 dB) */
+    OP_XT_TRANS = 65,           /* (0.16.0) the transformer's neighbours: off (0, the default) or -58 .. 0 dB */
+    OP_XT_STRIP = 66,           /* (0.16.0) the terminal strip's neighbours, the compartment's ladder (the default -40 dB) */
+    OP_XT_WIRE = 67,            /* (0.16.0) the wiring: the key crosstalk on the manuals, the compartment's ladder (the default -40 dB) */
+    OP_XT_FLOOR = 68,           /* (0.16.0) the contribution floor, -120 .. -60 dB in 2 dB steps; the default -96 dB */
+    OP_XT_MIN = 69,             /* (0.16.0) the minimum contribution: off (0, the default) or -120 .. -62 dB */
     OP_PC_FAST = 70,            /* osc.perc.fast: the fast decay, 0.1 .. 10.0 s (60 dB) in 0.1 s steps, 1.0 s the default */
     OP_PC_SLOW = 71,            /* osc.perc.slow: the slow decay, 4.0 s the default */
     OP_PC_NORM = 72,            /* osc.perc.normal: the starting gain, 0 .. -12 dB in 1 dB steps, 0 dB the default */
@@ -664,6 +670,8 @@ static const org_adv_t ORG_ADV[] = {
     {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22}, {OP_PC_BUSA, 9, 3}, {OP_PC_BUSB, 9, 4},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
     {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
+    {OP_XT_COMP, 31, 20}, {OP_XT_TRANS, 31, 0}, {OP_XT_STRIP, 31, 20}, {OP_XT_WIRE, 31, 20}, {OP_XT_FLOOR, 31, 12},
+    {OP_XT_MIN, 31, 0},
 };
 #define ORG_NADV (sizeof ORG_ADV / sizeof ORG_ADV[0])
 static const org_adv_t *org_adv_of(uint32_t op)
@@ -736,7 +744,7 @@ static uint32_t org_pmax(uint32_t i)
         return 11u;
     if (i >= OP_TUNING && i < OP_VIB_UP && org_adv_of(i))
         return org_adv_of(i)->n - 1u;
-    return 0u;                          /* (the reserved bytes 28, 64..69, 84, 85: 0 always, not read) */
+    return 0u;                          /* (the reserved bytes 28, 84, 85: 0 always, not read) */
 }
 static void org_sanitize(uint8_t *v)
 {
@@ -878,10 +886,37 @@ static void org_env_build(const uint8_t *p)
 
 
 /* Main loop, every pass: the click envelopes the patch asks for (rebuilt when one of its six bytes changes) */
+/* the crosstalk settings (bytes 64..69, 0.16.0), in the main loop: the table is rebuilt when one of them changes, and only while
+ * no key is held or queued (org_fragment reads the table for a key's attack and for its release alike, so a key keeps the
+ * table it went down with). Until then the change waits. */
+static void org_xt_poll(void)
+{
+    org_xtp_t p;
+    uint8_t b[6];
+    uint32_t j, same = 1;
+    for (j = 0; j < 6; j++) {
+        uint32_t op = OP_XT_COMP + j;
+        b[j] = org_patch[op] <= org_pmax(op) ? org_patch[op] : 0u;
+        if (b[j] != org_xt_b[j])
+            same = 0;
+    }
+    if (same || org.ndown || org.nq)
+        return;
+    p.comp = ORG_XT_LV[0][org_ci(OP_XT_COMP, b[0])];
+    p.trans = ORG_XT_LV[1][org_ci(OP_XT_TRANS, b[1])];
+    p.strip = ORG_XT_LV[2][org_ci(OP_XT_STRIP, b[2])];
+    p.wire = ORG_XT_LV[3][org_ci(OP_XT_WIRE, b[3])];
+    p.floor = ORG_XT_LV[4][org_ci(OP_XT_FLOOR, b[4])];
+    p.min = ORG_XT_LV[5][org_ci(OP_XT_MIN, b[5])];
+    (void)org_xt_build(&p);
+    memcpy(org_xt_b, b, sizeof b);
+}
+
 static void org_adv_poll(void)
 {
     static const uint8_t ZERO[6] = {0, 0, 0, 0, 0, 0};
     const uint8_t *p = org_patch;
+    org_xt_poll();                                  /* the crosstalk settings (bytes 64..69, 0.16.0) */
     if (memcmp(p + OP_ATK_MODEL, org_b_env, 6)) {
         memcpy(org_b_env, p + OP_ATK_MODEL, 6);
         if (memcmp(org_b_env, ZERO, 6)) {

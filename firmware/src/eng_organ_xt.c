@@ -26,6 +26,7 @@ static const org_xtp_t ORG_XTP_DEF = {0.01f, 0.0f, 0.01f, 0.01f, 0.0000158f, 0.0
 static uint32_t org_xt_tab[ORG_XT_CAP] __attribute__((section(".pool")));
 static uint16_t org_xt_off[97] __attribute__((section(".pool")));
 static float org_xt_acc[92][9] __attribute__((section(".pool")));   /* the sums of the key being built: wheel x its 9 buses */
+static uint8_t org_xt_b[6];                                        /* the settings (bytes 64..69) the table holds (0.16.0; org_xt_poll) */
 static uint32_t org_xt_over;                                       /* entries that did not fit ORG_XT_CAP (0: all fit) */
 
 /* compilePlayMatrix's accumulation: the gain v of wheel w on the local bus lb (0 is none) */

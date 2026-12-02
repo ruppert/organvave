@@ -3,10 +3,11 @@
 /* ADVANCED EDIT (eng_organ.c, the tables built in the main loop: org_env_build, org_adv_poll) on the host, against setBfree's
  * own tonegen.c (tests/organ_adv_ref.txt: tools/gen_organ_adv_ref.py).
  * 1. the defaults: the builders given a patch of zeros give the flash envelopes (within 2 LSB).
- * 2. setBfree's click settings: the eight attack / release envelopes (within 3 LSB of Q14). The sets with crosstalk are
- *    skipped: the crosstalk is removed (0.15.0); the port brings their check back.
- * 3. in the engine: the reserved bytes (28, 64..69, 84, 85) are not read.
- * 4. the tuning, the percussion and the scanner follow their bytes. */
+ * 2. setBfree's click settings: the eight attack / release envelopes (within 3 LSB of Q14).
+ * 3. in the engine: the reserved bytes (28, 84, 85) are not read.
+ * 4. the tuning, the percussion and the scanner follow their bytes.
+ * 5. the crosstalk settings (bytes 64..69, 0.16.0): the table waits while a key is held or queued, then follows them, and it is
+ *    the table a fresh start builds from the same bytes. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,8 +84,7 @@ static void reference(void)
         int last = !s || !strncmp(line, "set ", 4);
         if (last && in_set) {   /* compare the set that was read */
             uint32_t b, i, ebad = 0, nbad = 0, worst = 0;
-            int has_xt = p[64] | p[65] | p[66] | p[67] | p[68] | p[69];   /* the crosstalk bytes (reserved since 0.15.0) */
-            if (!has_xt) {
+            {
                 ncmp++;
                 org_env_build(p);
                 for (b = 0; b < 8u; b++)
@@ -172,7 +172,7 @@ static int quiet(void)
     }
     return z && org.nacl == 0 && org.ndown == 0;
 }
-/* a chord of three keys on the upper manual, the reserved bytes set to fill (28, 64..69, 84, 85) */
+/* a chord of three keys on the upper manual, the reserved bytes set to fill (28, 84, 85) */
 static void chord(int32_t *out, uint8_t fill)
 {
     uint32_t i, k;
@@ -183,8 +183,6 @@ static void chord(int32_t *out, uint8_t fill)
     org_patch[OP_UB + 2] = 8;
     org_patch[OP_UB + 3] = 8;
     org_patch[28] = fill;
-    for (i = 64; i <= 69; i++)
-        org_patch[i] = fill;
     org_patch[84] = fill;
     org_patch[85] = fill;
     org_pgen++;
@@ -202,7 +200,7 @@ static void engine(void)
     static int32_t ea[40 * CTL], eb[40 * CTL];
     chord(ea, 0);
     chord(eb, 127);
-    check("the reserved bytes (28, 64..69, 84, 85) are not read: a chord with them at 127 is the same as with zeros",
+    check("the reserved bytes (28, 84, 85) are not read: a chord with them at 127 is the same as with zeros",
           memcmp(ea, eb, sizeof ea) == 0);
     check("  .. and the chord sounds", !quiet() && org.ndown == 3u);
     org_key(24, 0);
@@ -297,12 +295,67 @@ static void params(void)
     }
 }
 
+/* 5. the crosstalk settings (bytes 64..69): the table waits while a key is held or queued (a key keeps the table it went down
+ * with), then follows them; the result is the table a fresh start builds from the same bytes, and zero bytes give setBfree's */
+static uint32_t xt_a[ORG_XT_CAP], xt_b[ORG_XT_CAP];
+/* whole fragments (128 samples): the key messages are applied at the start of each */
+static void xt_run(int32_t *rb)
+{
+    uint32_t i;
+    for (i = 0; i < 128u / CTL; i++)
+        org_render(rb, CTL);
+}
+static void xtalk(void)
+{
+    static int32_t rb[CTL];
+    uint32_t n, nb, i;
+    org_init();
+    patch_zero();
+    org_block(0);
+    org_adv_poll();
+    n = org_xt_off[96];
+    check("the crosstalk table starts with setBfree's 10687 contributions, none dropped", n == 10687u && org_xt_over == 0);
+    memcpy(xt_a, org_xt_tab, n * sizeof(uint32_t));
+    org_key(24, 1);
+    xt_run(rb);
+    org_patch[OP_XT_COMP] = 8;
+    org_pgen++;
+    org_block(0);
+    org_adv_poll();
+    check("a crosstalk setting waits while a key is held: the table is still setBfree's",
+          org_xt_off[96] == n && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
+    org_key(24, 0);
+    xt_run(rb);
+    org_adv_poll();
+    nb = org_xt_off[96];
+    check("the table follows the setting once no key is held or queued",
+          org_xt_over == 0 && (nb != n || memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) != 0) && org.ndown == 0 && org.nq == 0);
+    memcpy(xt_b, org_xt_tab, nb * sizeof(uint32_t));
+    org_init();
+    patch_zero();
+    org_patch[OP_XT_COMP] = 8;
+    org_pgen++;
+    org_block(0);
+    org_adv_poll();
+    check("  .. and it is the table a fresh start builds from the same bytes",
+          org_xt_off[96] == nb && memcmp(xt_b, org_xt_tab, nb * sizeof(uint32_t)) == 0);
+    for (i = 0; i < 6u; i++) {
+        uint32_t op = OP_XT_COMP + i;
+        check("  .. ADVANCED: the setting's bytes are in range (0 .. its steps - 1)", org_patch[op] <= org_pmax(op));
+    }
+    patch_zero();
+    org_block(0);
+    org_adv_poll();
+    check("zero bytes give setBfree's table again", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
+}
+
 int main(void)
 {
     org_init();
     defaults();
     reference();
     engine();
+    xtalk();
     params();
     printf(bad ? "organ adv: %d FAILED\n" : "organ adv: all ok\n", bad);
     return bad != 0;
