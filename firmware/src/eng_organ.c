@@ -710,7 +710,7 @@ enum {
     OP_DRV_TREB = 90,          /* (0.9.44) the drive's TREBLE, -5 .. +5 (c11: 0 flat, 1..5 up, 6..10 down (s - 11)); 0 in older patches */
     OP_DRV_MID = 91,           /* (0.9.44) its MIDDLE, the same coding */
     OP_DRV_BASS = 92,          /* (0.9.44) its BASS, the same coding */
-    OP_ROT_MICD = 93,          /* (0.13) the mics' distance: 0 NORMAL (42 cm, setBfree's default), 1 CLOSE (22 cm); 0 in older patches */
+    OP_ROT_MICD = 93,          /* (0.13) the mics' distance: 0 NORMAL (42 cm, setBfree's default), 1 CLOSE (18 cm); 0 in older patches */
     OP_ROT_HDEC = 94,          /* (0.13.0) the horn's deceleration time, c9: index 4 is 3.0 s (setBfree's 0.321 s), x1.4 a step; 0 in older patches = index 4, the old default */
     OP_ROT_DDEC = 95,          /* (0.13.0) the drum's deceleration time, c9: index 4 is 1.4 s (setBfree's 1.371 s); 0 in older patches = index 4 */
     OP_NUM                      /* (96: the record ends here) */

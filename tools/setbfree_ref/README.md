@@ -13,8 +13,8 @@ is measured against (ORGAN.md, DEVELOPING.md section 10). Nothing of setBfree is
   `DIR/whirl_tables` and `DIR/whirl_render`.
 - `whirl_tables.c` (`whirl_tables FILE.bin`): the rotary's angle tables, the tap phases and the biquads, from setBfree's
   `b_whirl/whirl.c` at its default geometry. The generator is `tools/gen_rotary_tables.py`.
-  `WHIRL_MIC_DIST=22 whirl_tables FILE.bin` sets setBfree's `whirl.mic.distance` (cm): `whirl_tables_close.bin` is the CLOSE
-  mic (22 cm), dumped that way; the phases and biquads are the same as at 42 cm.
+  `WHIRL_MIC_DIST=18 whirl_tables FILE.bin` sets setBfree's `whirl.mic.distance` (cm): `whirl_tables_close.bin` is the CLOSE
+  mic (18 cm), dumped that way; the phases and biquads are the same as at 42 cm.
 - `whirl_render.c` (`whirl_render IN.f32 OUT.f32 HORN_RPM DRUM_RPM [ACC_HORN ACC_DRUM]`): setBfree's rotary on a mono
   float32 input, stereo output: the floating-point reference of the rotary CLASSIC. The rotors ramp from rest to their
   targets as `whirlProc2` does (`hornAcDc`).

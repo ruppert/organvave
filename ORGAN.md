@@ -171,7 +171,7 @@ speeds (slow, fast), acceleration and deceleration of each, STOP (the rotors bra
 (the mic angle), leakage (the direct signal around the cabinet) and HORN character (default, mellow, sharp). (Before 0.9.23, LIGHT's HORN character was a tone filter on the horn path, about 10 instructions a sample, fitted to CLASSIC's three filter sets;
 LIGHT's own internals (crossover frequency, AM and Doppler depths, reflection level) are factory tuning against CLASSIC,
 not on the screen. CLASSIC's geometry (horn and drum radius) is fixed: its angle tables are generated from it in `tools/`. The mics'
-distance is a choice since 0.13.0: NORMAL (42 cm, setBfree's default) or CLOSE (22 cm, setBfree's minimum), each with its
+distance is a choice since 0.13.0: NORMAL (42 cm, setBfree's default) or CLOSE (18 cm, setBfree's minimum), each with its
 own displacement and FIR tables (`tools/setbfree_ref/whirl_tables_close.bin`, `WHIRL_MIC_DIST=21`); the CLOSE tables are
 read from flash, the SRAM holds NORMAL's (the SRAM has no room for both).
 
@@ -367,7 +367,7 @@ designed one; the static budget of the new functions.
 | 0.9.10 | power-on: the first factory preset always (the autosave not restored) |
 | 0.9.5 | the key click twice setBfree's by default (attack level step 20 = 1.0, release 0.5; the envelopes signed so ADVANCED EDIT reaches 2.0), GLO with an upper (ALL), a lower and a pedal MIDI channel and MIDI CC / MIDI Learn (86 controls, the CCs in `set_bytes` rows 8..10), ADVANCED EDIT SPLIT / SPLIT POINT (patch bytes 82, 83), the crosstalk rows switch CROSSTALK on; the crosstalk engine was checked again (audible at the extremes, tests/organ_adv_test.c section 6) (not yet on an FM-1) |
 | 0.9.x | further betas |
-| 0.13.0 | the rotary: MIC ANGLE (WIDTH renamed), MIC DISTANCE (NORMAL 42 cm, CLOSE 22 cm, its tables from setBfree at that distance), and separate decelerations for the horn and the drum (HORN RAMP DOWN, DRUM RAMP DOWN: own indices, bytes 94 and 95; the ramps are four rows). The record is 96 bytes; the editor now sends the bytes 93..95 |
+| 0.13.0 | the rotary: MIC ANGLE (WIDTH renamed), MIC DISTANCE (NORMAL 42 cm, CLOSE 18 cm, its tables from setBfree at that distance), and separate decelerations for the horn and the drum (HORN RAMP DOWN, DRUM RAMP DOWN: own indices, bytes 94 and 95; the ramps are four rows). The record is 96 bytes; the editor now sends the bytes 93..95 |
 | 1.0.0 | after the owner tests it on the hardware |
 
 ## Phase 1 findings

@@ -57,7 +57,7 @@ typedef struct {
     int32_t rem_h, rem_d;              /* the ramps' carried fractions (Q30) */
     int8_t acdc_h, acdc_d;             /* +1 accelerating, -1 decelerating, 0 holding (setBfree's hornAcDc) */
     uint32_t mic_fw, mic_bw;           /* the mic angles' offsets (setBfree's micAngle * 0.25, and 1 - that), phase */
-    uint32_t mclose;                   /* the mic distance: 0 NORMAL (42 cm, the SRAM tables), 1 CLOSE (22 cm, setBfree's minimum: the flash tables) */
+    uint32_t mclose;                   /* the mic distance: 0 NORMAL (42 cm, the SRAM tables), 1 CLOSE (18 cm, setBfree's minimum: the flash tables) */
     uint32_t hset;                     /* the horn character: 0 default, 1 sharp (whirl-sharp.cfg: ROT_CPL sets 3 and 4 for 0 and 1) */
     float hl, leak;                    /* the horn level and the leakage (units) */
     float cpl[ROT_CPL_NSET][5];        /* the five coupled-form filters, units: ROT_CPL / 2^24 (s, w, c0, c1, d) */
