@@ -1194,9 +1194,9 @@ static void oa_val_adv(uint32_t r, oa_val_t *v)
     case OP_XT_ON:      oa_vt(v, i ? "OFF" : "ON"); break;
     case OP_XT_COMP:
     case OP_XT_STRIP:
-    case OP_XT_WIRE:    oa_vnum(v, -2 * i, 0, " DB"); break;           /* 0 .. -60 dB, the default -40 */
-    case OP_XT_TRANS:   if (i) oa_vnum(v, -2 * (30 - i), 0, " DB"); else oa_vt(v, "OFF"); break;
-    case OP_XT_FLOOR:   oa_vnum(v, -120 + 2 * i, 0, " DB"); break;     /* -120 .. -60 dB, the default -96 */
+    case OP_XT_WIRE:    if (i) oa_vnum(v, -2 * (i - 1), 0, " DB"); else oa_vt(v, "OFF"); break;   /* 0 .. -60 dB, the default -40 */
+    case OP_XT_TRANS:   if (i) oa_vnum(v, -2 * (31 - i), 0, " DB"); else oa_vt(v, "OFF"); break;
+    case OP_XT_FLOOR:   if (i) oa_vnum(v, -120 + 2 * (i - 1), 0, " DB"); else oa_vt(v, "OFF"); break;   /* -120 .. -60 dB, the default -96 */
     case OP_XT_MIN:     if (i) oa_vnum(v, -120 + 2 * (i - 1), 0, " DB"); else oa_vt(v, "OFF"); break;
     default:            oa_vnum(v, 5 * i, 1, 0); break;                  /* the scanner's depths, in samples */
     }

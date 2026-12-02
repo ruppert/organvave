@@ -16,7 +16,8 @@
  * entries of key tk at org_xt_off[tk] .. org_xt_off[tk + 1] - 1 (tk 0..63 the upper manual, 64..95 the pedals; the lower
  * manual reads the upper's entries on buses + 9). The model's count is 10687 entries (tests/organ_test.c checks the table
  * against setBfree's own, tools/setbfree_ref/tonegen_dump.txt). */
-#define ORG_XT_CAP 10752u                /* the RAM table's entries (setBfree's default model needs 10687) */
+#define ORG_XT_CAP 13824u                /* the table's entries: setBfree's default model needs 10687; the worst case of the settings (the floor
+                                         * off, the transformer at 0 dB, the others at their defaults) needs 13703 (0.18.0) */
 
 /* setBfree's configuration of the model (its defaults: compartment -40 dB, transformer off, terminal strip -40 dB, wiring
  * -40 dB, contribution floor -96 dB, minimum off) */

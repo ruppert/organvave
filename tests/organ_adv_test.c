@@ -358,6 +358,30 @@ static void xtalk(void)
     org_block(0);
     org_adv_poll();
     check("  .. and on again: setBfree's table", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
+    /* each function's OFF (step 0): the compartment, the terminal strip and the wiring cut their work (fewer entries); the floor
+     * off keeps every contribution (more entries, the table has room for the worst case: 13703 of ORG_XT_CAP 13824) */
+    {
+        static const uint32_t OPS[6] = {OP_XT_COMP, OP_XT_TRANS, OP_XT_STRIP, OP_XT_WIRE, OP_XT_FLOOR, OP_XT_MIN};
+        uint32_t k, cnt[6];
+        for (k = 0; k < 6u; k++) {
+            patch_zero();
+            org_patch[OPS[k]] = (uint8_t)org_bi(OPS[k], 0u);
+            org_pgen++;
+            org_block(0);
+            org_adv_poll();
+            cnt[k] = org_xt_off[96];
+            if (k == 4u)
+                check("  .. the floor off: every contribution kept, none dropped (the table has room)", org_xt_over == 0 && cnt[k] > 10687u);
+            else if (k == 1u || k == 5u)
+                check("  .. the transformer / minimum OFF is setBfree's default: the same table", cnt[k] == 10687u);
+            else
+                check("  .. the compartment / terminal strip / wiring OFF cut their work: fewer entries", cnt[k] < 10687u && org_xt_over == 0);
+        }
+    }
+    patch_zero();
+    org_block(0);
+    org_adv_poll();
+    check("  .. and the defaults again", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
 }
 
 int main(void)

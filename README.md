@@ -42,6 +42,7 @@ after the real console's panel), the presets, the tests and the milestones:
 | 0.15.0 | setBfree's crosstalk again (float, the FPU); the ATTACK / RELEASE GAIN removed |
 | 0.16.0 | the crosstalk's six settings on PRESET SETTINGS (setBfree's defaults) |
 | 0.17.0 | CROSSTALK (XT) on / off on PRESET SETTINGS |
+| 0.18.0 | an OFF step for each crosstalk setting |
 | 1.0.0 | after it has been tested on the hardware |
 
 ## Building and developing
