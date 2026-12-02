@@ -663,7 +663,7 @@ int main(int argc, char **argv)
             press(B_EDIT);
             bad += check("PRESET SETTINGS (was ADVANCED EDIT): opened from HOME by one EDIT", oa_page == 8);
             h_a = frame_hash();
-            bad += check("  .. 27 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 27 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
+            bad += check("  .. 28 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 28 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
             turn(EN_SELECT, 1);
             bad += check("  .. SELECT picks the next row (SPLIT)", oa_row[8] == 1);
             turn(EN_ALGO, 1);
@@ -682,7 +682,7 @@ int main(int argc, char **argv)
             org_set(OP_SPLIT_PT, 0);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, 1);
-            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 26);
+            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 27);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, -1);
             bad += check("  .. and at the first", oa_row[8] == 0);

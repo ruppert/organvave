@@ -1076,7 +1076,8 @@ longer, and the shorter 0.9.3 one is still accepted.
 | 60, 61 | ATK_MIN, ATK_MAX | 41, 5 / 41, 25 | the click burst's length, i x 16 / 5 samples, min and max (`env.click.minLength`, `maxLength`); shorter is a brighter click |
 | 62 | REL_MODEL | 4, 0 | the release envelope, as 58. **0.9.6**: the default is CLICK (step 0; was LINEAR, step 2, setBfree's own). A patch from 0.9.4 with the byte at 0 changes its release: it is now the click one, so the release level (63) is heard |
 | 63 | REL_LEVEL | 41, 20 | the release click level, i / 40 (`env.release.click.level`); it acts with the CLICK release model (the default since 0.9.5). **0.9.5**: the default step moved from 10 to 20 (0.5, setBfree's is 0.25) so the zero byte is the new default; a byte stored by 0.9.4 keeps its step but the step is 10 higher |
-| 28, 84, 85 | (reserved) | — | **0.15.0**: the old crosstalk switch (28) and the ATTACK / RELEASE GAIN (84, 85) are not read; the firmware reads them as 0 and writes 0. The crosstalk is always on (setBfree's model) |
+| 28, 85 | (reserved) | — | **0.15.0**: the old crosstalk switch (28) and RELEASE GAIN (85) are not read; the firmware reads them as 0 and writes 0. (84 is the crosstalk switch since 0.17.0, below) |
+| 84 | CROSSTALK (XT) | 2 steps, default 0 | **0.17.0**: 0 on (setBfree's model, the default), 1 off: each terminal keeps its own level, with no neighbours, no floor and no minimum. Before 0.17.0 this byte was the ATTACK GAIN (0.9.6 .. 0.14.x) |
 | 64 | CROSSTALK COMPARTMENT | 31 steps, default 20 | **0.16.0**: a terminal's share to its pair: step k is -2k dB (0 .. -60 dB; the default -40 dB). Zero is the default: the index is (byte + 20) % 31 |
 | 65 | CROSSTALK TRANSFORMER | 31 steps, default 0 | **0.16.0**: the transformer's neighbours: step 0 off (the default), else step k is -2(30 - k) dB (-58 .. 0 dB) |
 | 66 | CROSSTALK TERM STRIP | 31 steps, default 20 | **0.16.0**: the terminal strip's neighbours, the compartment's ladder (the default -40 dB) |
@@ -1451,4 +1452,4 @@ crosstalk on, as setBfree's default.
 and the default index D (the index is (byte + D) % N), so a patch of zeros is setBfree's defaults, and the old patches (zeros
 there) sound as before. The firmware rebuilds the crosstalk table when one of them changes, and only while no key is held or
 queued: a change made during a held chord takes effect when the keys are up. The editor sends and shows them as the group
-"Crosstalk (setBfree's, 0.16.0)". Byte 28 and bytes 84, 85 stay reserved.
+"Crosstalk (setBfree's, 0.16.0)". Byte 28 and byte 85 stay reserved; byte 84 is the crosstalk on / off since 0.17.0 (a patch from 0.9.6 .. 0.14.x may hold an ATTACK GAIN there, and then the crosstalk is off).

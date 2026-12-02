@@ -233,7 +233,7 @@ const ROT_SPF = [163, 182, 204, 229, 256, 287, 321, 360, 403], ROT_RTF = [67, 93
 const SPEEDS = [["rhs", OP_ROT_HSLOW, 672], ["rhf", OP_ROT_HFAST, 6500], ["rds", OP_ROT_DSLOW, 600], ["rdf", OP_ROT_DFAST, 5955]];
 const RAMPS = [["rhr", OP_ROT_HRAMP, 1500000, 2], ["rhd", OP_ROT_HDEC, 3000000, 2], ["rdr", OP_ROT_DRAMP, 4127000, 1], ["rdd", OP_ROT_DDEC, 1371000, 2]];
 // ADVANCED EDIT (0.9.4, the bytes 57..81; 0.9.5 adds 82 and 83, the split): [op, label, n steps, default step, text of a step]. A byte is (step - default) mod n, so a
-// zero byte is the default. (0.15.0: the old crosstalk switch 28 and the click gains 84 and 85 are reserved. 0.16.0: the crosstalk settings 64..69 are live.)
+// zero byte is the default. (0.15.0: the old crosstalk switch 28 and the click gains 84 and 85 are reserved. 0.16.0: the crosstalk settings 64..69 are live. 0.17.0: 84 is the crosstalk on / off.)
 const ENVM = ["Click", "Cosine", "Linear", "Shelf"];
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (i) => NOTES[(36 + i) % 12] + (Math.floor((36 + i) / 12) - 1);
@@ -267,6 +267,7 @@ const ADV_GROUPS = [
     [80, "Depth, vibrato 2 / chorus 2", 25, 12, (i) => (i / 2).toFixed(1) + " samples"],
     [81, "Depth, vibrato 3 / chorus 3", 25, 18, (i) => (i / 2).toFixed(1) + " samples"]]],
   ["Crosstalk (setBfree's, 0.16.0)", [
+    [84, "Crosstalk (XT): on, or off (each terminal keeps its own level)", 2, 0, (i) => (i ? "OFF" : "ON")],
     [64, "Compartment (a terminal's share to its pair)", 31, 20, (i) => -2 * i + " dB"],
     [65, "Transformer (its neighbours; off is 0)", 31, 0, (i) => (i ? -2 * (30 - i) + " dB" : "off")],
     [66, "Terminal strip (its neighbours)", 31, 20, (i) => -2 * i + " dB"],

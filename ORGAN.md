@@ -371,6 +371,7 @@ designed one; the static budget of the new functions.
 | 0.14.0 | the rotary's CLOSE mic at 18 cm (was 22 cm); the same byte and tables from setBfree at that distance |
 | 0.15.0 | setBfree's crosstalk again, ported in single precision (`eng_organ_xt.c`, built once at start: 10687 contributions, as setBfree's dump); the ATTACK / RELEASE GAIN and the 0.9.36 reduction are gone |
 | 0.16.0 | the six crosstalk settings on PRESET SETTINGS (compartment, transformer, terminal strip, wiring, floor, minimum: bytes 64..69, setBfree's defaults at zero); the table is rebuilt only while no key is held or queued |
+| 0.17.0 | CROSSTALK (XT) on / off on PRESET SETTINGS (byte 84; off: each terminal keeps its own level) |
 | 1.0.0 | after the owner tests it on the hardware |
 
 ## Phase 1 findings

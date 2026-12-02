@@ -648,7 +648,8 @@ enum {
     /* version 0.9.5 */
     OP_SPLIT = 82,              /* the keyboard split: 0 off (default), 1 on: the notes of the UPPER channel below SPLIT POINT play the lower manual and the pedals */
     OP_SPLIT_PT = 83,           /* the split point: the lowest note of the upper manual, MIDI 36 .. 96, G3 (55) the default */
-    /* 84, 85: reserved (ATTACK GAIN and RELEASE GAIN, 0.9.6 .. 0.14.x; not read since 0.15.0) */
+    OP_XT_ON = 84,              /* (0.17.0) the crosstalk: 0 on (the default, setBfree's), 1 off (each terminal keeps its own level, no neighbours) */
+    /* 85: reserved (RELEASE GAIN, 0.9.6 .. 0.14.x; not read since 0.15.0) */
     OP_VIB_UP = 86,            /* (0.10.2) the upper manual through the scanner: 0 no, 1 yes; read only when OP_VIB_ROUTE is 1 */
     OP_VIB_LO = 87,            /* (0.10.2) the lower manual through the scanner: 0 no, 1 yes; read only when OP_VIB_ROUTE is 1 */
     OP_VIB_ROUTE = 88,         /* (0.10.2) 1: OP_VIB_UP and OP_VIB_LO are set; 0 (older patches): both manuals, as before. The pedals never */
@@ -670,7 +671,7 @@ static const org_adv_t ORG_ADV[] = {
     {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22}, {OP_PC_BUSA, 9, 3}, {OP_PC_BUSB, 9, 4},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
     {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
-    {OP_XT_COMP, 31, 20}, {OP_XT_TRANS, 31, 0}, {OP_XT_STRIP, 31, 20}, {OP_XT_WIRE, 31, 20}, {OP_XT_FLOOR, 31, 12},
+    {OP_XT_ON, 2, 0}, {OP_XT_COMP, 31, 20}, {OP_XT_TRANS, 31, 0}, {OP_XT_STRIP, 31, 20}, {OP_XT_WIRE, 31, 20}, {OP_XT_FLOOR, 31, 12},
     {OP_XT_MIN, 31, 0},
 };
 #define ORG_NADV (sizeof ORG_ADV / sizeof ORG_ADV[0])
@@ -744,7 +745,7 @@ static uint32_t org_pmax(uint32_t i)
         return 11u;
     if (i >= OP_TUNING && i < OP_VIB_UP && org_adv_of(i))
         return org_adv_of(i)->n - 1u;
-    return 0u;                          /* (the reserved bytes 28, 84, 85: 0 always, not read) */
+    return 0u;                          /* (the reserved bytes 28, 85: 0 always, not read) */
 }
 static void org_sanitize(uint8_t *v)
 {
@@ -892,22 +893,26 @@ static void org_env_build(const uint8_t *p)
 static void org_xt_poll(void)
 {
     org_xtp_t p;
-    uint8_t b[6];
+    uint8_t b[7];
     uint32_t j, same = 1;
-    for (j = 0; j < 6; j++) {
-        uint32_t op = OP_XT_COMP + j;
+    for (j = 0; j < 7; j++) {                           /* b[0..5]: bytes 64..69; b[6]: the on / off byte 84 */
+        uint32_t op = j < 6 ? OP_XT_COMP + j : OP_XT_ON;
         b[j] = org_patch[op] <= org_pmax(op) ? org_patch[op] : 0u;
         if (b[j] != org_xt_b[j])
             same = 0;
     }
     if (same || org.ndown || org.nq)
         return;
-    p.comp = ORG_XT_LV[0][org_ci(OP_XT_COMP, b[0])];
-    p.trans = ORG_XT_LV[1][org_ci(OP_XT_TRANS, b[1])];
-    p.strip = ORG_XT_LV[2][org_ci(OP_XT_STRIP, b[2])];
-    p.wire = ORG_XT_LV[3][org_ci(OP_XT_WIRE, b[3])];
-    p.floor = ORG_XT_LV[4][org_ci(OP_XT_FLOOR, b[4])];
-    p.min = ORG_XT_LV[5][org_ci(OP_XT_MIN, b[5])];
+    if (org_ci(OP_XT_ON, b[6]) == 0) {                 /* on: setBfree's settings */
+        p.comp = ORG_XT_LV[0][org_ci(OP_XT_COMP, b[0])];
+        p.trans = ORG_XT_LV[1][org_ci(OP_XT_TRANS, b[1])];
+        p.strip = ORG_XT_LV[2][org_ci(OP_XT_STRIP, b[2])];
+        p.wire = ORG_XT_LV[3][org_ci(OP_XT_WIRE, b[3])];
+        p.floor = ORG_XT_LV[4][org_ci(OP_XT_FLOOR, b[4])];
+        p.min = ORG_XT_LV[5][org_ci(OP_XT_MIN, b[5])];
+    } else {                                           /* off: a terminal's own taper, no neighbours, no floor, no minimum */
+        p.comp = p.trans = p.strip = p.wire = p.floor = p.min = 0.0f;
+    }
     (void)org_xt_build(&p);
     memcpy(org_xt_b, b, sizeof b);
 }

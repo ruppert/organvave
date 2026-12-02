@@ -172,7 +172,7 @@ static int quiet(void)
     }
     return z && org.nacl == 0 && org.ndown == 0;
 }
-/* a chord of three keys on the upper manual, the reserved bytes set to fill (28, 84, 85) */
+/* a chord of three keys on the upper manual, the reserved bytes set to fill (28, 85) */
 static void chord(int32_t *out, uint8_t fill)
 {
     uint32_t i, k;
@@ -183,7 +183,7 @@ static void chord(int32_t *out, uint8_t fill)
     org_patch[OP_UB + 2] = 8;
     org_patch[OP_UB + 3] = 8;
     org_patch[28] = fill;
-    org_patch[84] = fill;
+    org_patch[85] = fill;
     org_patch[85] = fill;
     org_pgen++;
     org_block(0);
@@ -200,7 +200,7 @@ static void engine(void)
     static int32_t ea[40 * CTL], eb[40 * CTL];
     chord(ea, 0);
     chord(eb, 127);
-    check("the reserved bytes (28, 84, 85) are not read: a chord with them at 127 is the same as with zeros",
+    check("the reserved bytes (28, 85) are not read: a chord with them at 127 is the same as with zeros",
           memcmp(ea, eb, sizeof ea) == 0);
     check("  .. and the chord sounds", !quiet() && org.ndown == 3u);
     org_key(24, 0);
@@ -347,6 +347,17 @@ static void xtalk(void)
     org_block(0);
     org_adv_poll();
     check("zero bytes give setBfree's table again", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
+    patch_zero();
+    org_patch[OP_XT_ON] = 1;
+    org_pgen++;
+    org_block(0);
+    org_adv_poll();
+    check("CROSSTALK (XT) off: each terminal keeps its own level, the table is smaller and none is dropped",
+          org_xt_off[96] > 0 && org_xt_off[96] < 10687u && org_xt_over == 0);
+    patch_zero();
+    org_block(0);
+    org_adv_poll();
+    check("  .. and on again: setBfree's table", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
 }
 
 int main(void)
