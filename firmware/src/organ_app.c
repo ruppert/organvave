@@ -1064,7 +1064,7 @@ static int32_t send_step(int32_t v, int32_t s) { return send_val(clamp(send_pct(
  * and the knobs 1 to 4 go straight to the first four rows. A list longer than the screen scrolls with the pick. The rows of a page
  * are what oa_val shows and oa_adj1 changes (one detent). */
 #define OA_VIS 8u                                       /* rows on the screen (AF_M, 24 px apart: 34 .. 202, down to the foot rule) */
-static const uint8_t OA_NR[9] = {0, 0, 5, 15, 6, 4, 6, 4, 25};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
+static const uint8_t OA_NR[9] = {0, 0, 5, 15, 6, 4, 6, 4, 22};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
 static const char *const OA_LB[9][28] = {
     {0},
     {0},
@@ -1077,7 +1077,7 @@ static const char *const OA_LB[9][28] = {
     {"VOLUME", "SPLIT", "SPLIT POINT", "ATTACK CLICK", "RELEASE CLICK", "ATTACK MODEL", "CLICK LEN MIN", "CLICK LEN MAX", "RELEASE MODEL",
      "PERC FAST", "PERC SLOW", "PERC NORMAL", "PERC SOFT", "PERC GAIN", "PERC BUS A", "PERC BUS B", "PERC TRIGGER",
      "SCAN RATE", "VIB1 DEPTH", "VIB2 DEPTH", "VIB3 DEPTH",
-     "XT TRANSFORMER", "XT FLOOR", "XT MINIMUM", "LEAKAGE"},
+     "LEAKAGE"},
 };
 /* PRESET SETTINGS (ADVANCED EDIT until 0.9.77): row -> the patch byte (eng_organ.c OP_*). The knobs 1-4 go to the first four rows.
  * OA_VOL is no patch byte: the first row is the preset's volume, the track's P_LEVEL (0..127, 0 OFF, 112 0 dB) */
@@ -1086,7 +1086,7 @@ static const uint8_t OA_AOP[28] = {
     OA_VOL, OP_SPLIT, OP_SPLIT_PT, OP_ATK_LEVEL, OP_REL_LEVEL, OP_ATK_MODEL, OP_ATK_MIN, OP_ATK_MAX, OP_REL_MODEL,
     OP_PC_FAST, OP_PC_SLOW, OP_PC_NORM, OP_PC_SOFT, OP_PC_GAIN, OP_PC_BUSA, OP_PC_BUSB, OP_PC_TRIG,
     OP_SC_HZ, OP_SC_V1, OP_SC_V2, OP_SC_V3,
-    OP_XT_TRANS, OP_XT_FLOOR, OP_XT_MIN, OP_XT_LEAK,
+    OP_XT_LEAK,
 };
 static const char *const OA_FOOT[9] = {"16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'", "1'"};
 static const char *const OA_ENVM[4] = {"CLICK", "COSINE", "LINEAR", "SHELF"};
@@ -1192,9 +1192,6 @@ static void oa_val_adv(uint32_t r, oa_val_t *v)
     case OP_PC_TRIG:    oa_vt(v, i ? OA_FOOT[(i - 1) % 9] : "NONE"); break;
     case OP_SC_HZ:      oa_vnum(v, 400 + 25 * i, 2, " HZ"); break;
     case OP_XT_LEAK:    if (i) oa_vnum(v, i, 0, 0); else oa_vt(v, "OFF"); break;   /* 0 OFF (no crosstalk), 1 .. 100 (the default 26) */
-    case OP_XT_TRANS:   if (i) oa_vnum(v, -2 * (31 - i), 0, " DB"); else oa_vt(v, "OFF"); break;
-    case OP_XT_FLOOR:   if (i) oa_vnum(v, -120 + 2 * (i - 1), 0, " DB"); else oa_vt(v, "OFF"); break;   /* -120 .. -60 dB, the default -96 */
-    case OP_XT_MIN:     if (i) oa_vnum(v, -120 + 2 * (i - 1), 0, " DB"); else oa_vt(v, "OFF"); break;
     default:            oa_vnum(v, 5 * i, 1, 0); break;                  /* the scanner's depths, in samples */
     }
     if (op == OP_SPLIT_PT && !org_patch[OP_SPLIT])

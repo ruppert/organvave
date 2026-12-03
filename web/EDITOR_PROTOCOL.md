@@ -1079,12 +1079,12 @@ longer, and the shorter 0.9.3 one is still accepted.
 | 28, 85 | (reserved) | — | **0.15.0**: the old crosstalk switch (28) and RELEASE GAIN (85) are not read; the firmware reads them as 0 and writes 0. (84 is the crosstalk switch since 0.17.0, below) |
 | 84 | (retired) | not read since 0.18.3 | **0.17.0 .. 0.18.2**: the crosstalk on / off. From 0.18.3 LEAKAGE (byte 85) does it (0 off). Before 0.17.0 this byte was the ATTACK GAIN (0.9.6 .. 0.14.x) |
 | 64 | (retired) | not read since 0.18.3 | **0.16.0 .. 0.18.2**: the compartment (its default -50 dB since 0.18.2). From 0.18.3 LEAKAGE (byte 85) sets it |
-| 65 | CROSSTALK TRANSFORMER | 32 steps, default 0 | **0.18.0**: the transformer's neighbours: step 0 OFF (the default), else step k is -2(31 - k) dB (-60 .. 0 dB) |
+| 65 | (retired) | not read since 0.18.4 | **0.16.0 .. 0.18.3**: the transformer's neighbours (off by default). From 0.18.4 the transformer is off |
 | 85 | LEAKAGE | 101 levels, default 26 | **0.18.3**: 0 the crosstalk off (all six settings zero); 1 .. 100 the compartment, the wiring and the terminal strip together: index v is -60 + (v - 1) * 40 / 99 dB (-60 dB at 1, -20 dB at 100; the default 26 is -49.9 dB). The index is (byte + 26) % 101, so a zero byte is the default. Before 0.18.3 this byte was reserved (RELEASE GAIN, 0.9.6 .. 0.14.x) |
 | 66 | (retired) | not read since 0.18.3 | **0.16.0 .. 0.18.2**: the terminal strip. From 0.18.3 LEAKAGE (byte 85) sets it |
 | 67 | (retired) | not read since 0.18.3 | **0.16.0 .. 0.18.2**: the wiring (its default -40 dB before 0.18.3). From 0.18.3 LEAKAGE (byte 85) sets it |
-| 68 | CROSSTALK FLOOR | 32 steps, default 13 | **0.18.0**: the contribution floor: step 0 OFF (no floor: every contribution is kept, the most work), else step k is -120 + 2(k - 1) dB (-120 .. -60 dB; the default -96 dB, setBfree's 0.0000158) |
-| 69 | CROSSTALK MINIMUM | 32 steps, default 0 | **0.18.0**: the minimum contribution: step 0 OFF (the default), else -120 + 2(k - 1) dB (-120 .. -60 dB) |
+| 68 | (retired) | not read since 0.18.4 | **0.16.0 .. 0.18.3**: the contribution floor. From 0.18.4 the floor is setBfree's -96 dB |
+| 69 | (retired) | not read since 0.18.4 | **0.16.0 .. 0.18.3**: the minimum contribution. From 0.18.4 the minimum is off |
 | 70, 71 | PC_FAST, PC_SLOW | 100, 9 / 100, 39 | the percussion decay times (60 dB), 0.1 (i + 1) s (`perc.fastdecay`, `perc.slowdecay`) |
 | 72, 73 | PC_NORM, PC_SOFT | 13, 0 / 13, 6 | the percussion's normal and soft levels, -i dB below the gain (`perc.normalvol`, `perc.softvol`) |
 | 74 | PC_GAIN | 45, 22 | the percussion gain, i / 2 (`perc.gain`, default 11.0) |

@@ -319,7 +319,7 @@ static void pin_adv(void)
 static void xtalk(void)
 {
     static int32_t rb[CTL];
-    static const uint32_t TOPS[4] = {OP_XT_TRANS, OP_XT_FLOOR, OP_XT_MIN, OP_XT_LEAK};
+    static const uint32_t TOPS[1] = {OP_XT_LEAK};
     uint32_t n, nb, i, k;
     char what[96];
     /* setBfree's table: the builder with setBfree's values gives its 10687 contributions, none dropped */
@@ -359,7 +359,7 @@ static void xtalk(void)
     org_adv_poll();
     check("  .. and it is the table a fresh start builds from the same byte",
           org_xt_off[96] == k && memcmp(xt_a, org_xt_tab, k * sizeof(uint32_t)) == 0);
-    for (i = 0; i < 4u; i++)
+    for (i = 0; i < 1u; i++)
         check("  .. ADVANCED: the setting's byte is in range", org_patch[TOPS[i]] <= org_pmax(TOPS[i]));
     /* the LEAKAGE levels: the table gets bigger as the level rises; the worst case (LEAKAGE 100, transformer on, floor off)
      * must fit ORG_XT_CAP, or entries are dropped (org_xt_over) */
@@ -376,12 +376,10 @@ static void xtalk(void)
         }
         pin_adv();
         org_patch[OP_XT_LEAK] = (uint8_t)org_bi(OP_XT_LEAK, 100u);
-        org_patch[OP_XT_TRANS] = (uint8_t)org_bi(OP_XT_TRANS, 31u);
-        org_patch[OP_XT_FLOOR] = (uint8_t)org_bi(OP_XT_FLOOR, 0u);
         org_pgen++;
         org_block(0);
         org_adv_poll();
-        snprintf(what, sizeof what, "  .. the worst case (LEAKAGE 100, transformer on, floor off): %u of %u, none dropped",
+        snprintf(what, sizeof what, "  .. the worst case (LEAKAGE 100): %u of %u, none dropped",
                  (unsigned)org_xt_off[96], (unsigned)ORG_XT_CAP);
         check(what, org_xt_over == 0 && org_xt_off[96] <= ORG_XT_CAP);
     }
@@ -393,20 +391,6 @@ static void xtalk(void)
     org_adv_poll();
     check("LEAKAGE 0 (crosstalk off): the table is smaller and none is dropped",
           org_xt_off[96] > 0 && org_xt_off[96] < nb && org_xt_over == 0);
-    /* the floor OFF keeps every contribution (more entries); the transformer and the minimum OFF are the default's */
-    pin_adv();
-    org_patch[OP_XT_FLOOR] = (uint8_t)org_bi(OP_XT_FLOOR, 0u);
-    org_pgen++;
-    org_block(0);
-    org_adv_poll();
-    check("  .. the floor off: every contribution kept, none dropped (the table has room)", org_xt_over == 0 && org_xt_off[96] > nb);
-    pin_adv();
-    org_patch[OP_XT_TRANS] = (uint8_t)org_bi(OP_XT_TRANS, 0u);
-    org_patch[OP_XT_MIN] = (uint8_t)org_bi(OP_XT_MIN, 0u);
-    org_pgen++;
-    org_block(0);
-    org_adv_poll();
-    check("  .. the transformer / minimum OFF is the default's table", org_xt_off[96] == nb);
     pin_adv();
     org_block(0);
     org_adv_poll();

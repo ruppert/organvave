@@ -628,11 +628,11 @@ enum {
     OP_REL_MODEL = 62,          /* osc.release.model: 0 CLICK (default since 0.9.5; setBfree's is LINEAR), 1 COSINE, 2 LINEAR, 3 SHELF */
     OP_REL_LEVEL = 63,          /* osc.release.click.level: 0 .. 100 % in 2.5 % steps, 50 % the default (0.9.5: twice setBfree's 25 %; acts with the CLICK model) */
     OP_XT_COMP = 64,            /* (0.16.0 .. 0.18.2) the compartment. 0.18.3: retired, not read; LEAKAGE (byte 85) drives it */
-    OP_XT_TRANS = 65,           /* (0.16.0) the transformer's neighbours: step 0 OFF (the default), else -60 .. 0 dB */
+    OP_XT_TRANS = 65,           /* (0.16.0 .. 0.18.3) the transformer. 0.18.4: retired, not read: the transformer is off */
     OP_XT_STRIP = 66,           /* (0.16.0 .. 0.18.2) the terminal strip. 0.18.3: retired, not read; LEAKAGE (byte 85) drives it */
     OP_XT_WIRE = 67,            /* (0.16.0 .. 0.18.2) the wiring. 0.18.3: retired, not read; LEAKAGE (byte 85) drives it */
-    OP_XT_FLOOR = 68,           /* (0.16.0) the contribution floor: step 0 OFF (no floor), else -120 .. -60 dB in 2 dB steps; the default -96 dB (step 13) */
-    OP_XT_MIN = 69,             /* (0.16.0) the minimum contribution: step 0 OFF (the default), else -120 .. -60 dB */
+    OP_XT_FLOOR = 68,           /* (0.16.0 .. 0.18.3) the floor. 0.18.4: retired, not read: the floor is setBfree's -96 dB */
+    OP_XT_MIN = 69,             /* (0.16.0 .. 0.18.3) the minimum. 0.18.4: retired, not read: the minimum is off */
     OP_PC_FAST = 70,            /* osc.perc.fast: the fast decay, 0.1 .. 10.0 s (60 dB) in 0.1 s steps, 1.0 s the default */
     OP_PC_SLOW = 71,            /* osc.perc.slow: the slow decay, 4.0 s the default */
     OP_PC_NORM = 72,            /* osc.perc.normal: the starting gain, 0 .. -12 dB in 1 dB steps, 0 dB the default */
@@ -672,7 +672,7 @@ static const org_adv_t ORG_ADV[] = {
     {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22}, {OP_PC_BUSA, 9, 3}, {OP_PC_BUSB, 9, 4},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
     {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
-    {OP_XT_TRANS, 32, 0}, {OP_XT_FLOOR, 32, 13}, {OP_XT_MIN, 32, 0}, {OP_XT_LEAK, 101, 26},
+    {OP_XT_LEAK, 101, 26},
 };
 #define ORG_NADV (sizeof ORG_ADV / sizeof ORG_ADV[0])
 static const org_adv_t *org_adv_of(uint32_t op)
@@ -893,26 +893,18 @@ static void org_env_build(const uint8_t *p)
 static void org_xt_poll(void)
 {
     org_xtp_t p;
-    uint8_t b[4];                                       /* 0.18.3: bytes 65 (transformer), 68 (floor), 69 (minimum), 85 (LEAKAGE) */
-    uint32_t j, same = 1;
-    for (j = 0; j < 4; j++) {
-        uint32_t op = j == 0 ? OP_XT_TRANS : j == 1 ? OP_XT_FLOOR : j == 2 ? OP_XT_MIN : OP_XT_LEAK;
-        b[j] = org_patch[op] <= org_pmax(op) ? org_patch[op] : 0u;
-        if (b[j] != org_xt_b[j])
-            same = 0;
-    }
-    if (same || org.ndown || org.nq)
+    uint8_t b;                                          /* 0.18.4: the one byte read: LEAKAGE (byte 85) */
+    b = org_patch[OP_XT_LEAK] <= org_pmax(OP_XT_LEAK) ? org_patch[OP_XT_LEAK] : 0u;
+    if (b == org_xt_b[0] || org.ndown || org.nq)
         return;
-    if (org_ci(OP_XT_LEAK, b[3]) != 0) {               /* on: LEAKAGE sets the compartment, the wiring and the terminal strip alike */
-        p.comp = p.strip = p.wire = ORG_XT_LEAK[org_ci(OP_XT_LEAK, b[3])];
-        p.trans = ORG_XT_LV[1][org_ci(OP_XT_TRANS, b[0])];
-        p.floor = ORG_XT_LV[4][org_ci(OP_XT_FLOOR, b[1])];
-        p.min = ORG_XT_LV[5][org_ci(OP_XT_MIN, b[2])];
+    if (org_ci(OP_XT_LEAK, b) != 0) {                  /* on: LEAKAGE sets the compartment, the wiring and the terminal strip alike; the rest is fixed */
+        p = ORG_XTP_DEF;
+        p.comp = p.strip = p.wire = ORG_XT_LEAK[org_ci(OP_XT_LEAK, b)];
     } else {                                           /* LEAKAGE 0: the crosstalk off, a terminal's own taper, no neighbours, no floor, no minimum */
         p.comp = p.trans = p.strip = p.wire = p.floor = p.min = 0.0f;
     }
     (void)org_xt_build(&p);
-    memcpy(org_xt_b, b, sizeof b);
+    org_xt_b[0] = b;
 }
 
 static void org_adv_poll(void)
