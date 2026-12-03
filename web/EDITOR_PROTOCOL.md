@@ -1078,10 +1078,10 @@ longer, and the shorter 0.9.3 one is still accepted.
 | 63 | REL_LEVEL | 41, 20 | the release click level, i / 40 (`env.release.click.level`); it acts with the CLICK release model (the default since 0.9.5). **0.9.5**: the default step moved from 10 to 20 (0.5, setBfree's is 0.25) so the zero byte is the new default; a byte stored by 0.9.4 keeps its step but the step is 10 higher |
 | 28, 85 | (reserved) | — | **0.15.0**: the old crosstalk switch (28) and RELEASE GAIN (85) are not read; the firmware reads them as 0 and writes 0. (84 is the crosstalk switch since 0.17.0, below) |
 | 84 | CROSSTALK (XT) | 2 steps, default 0 | **0.17.0**: 0 on (setBfree's model, the default), 1 off: each terminal keeps its own level, with no neighbours, no floor and no minimum. Before 0.17.0 this byte was the ATTACK GAIN (0.9.6 .. 0.14.x) |
-| 64 | CROSSTALK COMPARTMENT | 32 steps, default 21 | **0.18.0**: a terminal's share to its pair: step 0 OFF (no share: the pair gets nothing), else step k is -2(k - 1) dB (0 .. -60 dB; the default -40 dB, step 21). The index is (byte + 21) % 32 |
+| 64 | CROSSTALK COMPARTMENT | 32 steps, default 11 | **0.18.1**: a terminal's share to its pair: step 0 OFF (no share: the pair gets nothing), else step k is -2(31 - k) dB (-60 .. 0 dB; the default -40 dB, step 11). The index is (byte + 11) % 32 |
 | 65 | CROSSTALK TRANSFORMER | 32 steps, default 0 | **0.18.0**: the transformer's neighbours: step 0 OFF (the default), else step k is -2(31 - k) dB (-60 .. 0 dB) |
-| 66 | CROSSTALK TERM STRIP | 32 steps, default 21 | **0.18.0**: the terminal strip's neighbours: step 0 OFF, else the compartment's ladder (the default -40 dB) |
-| 67 | CROSSTALK WIRING | 32 steps, default 21 | **0.18.0**: the key crosstalk on the manuals: step 0 OFF, else the compartment's ladder (the default -40 dB) |
+| 66 | CROSSTALK TERM STRIP | 32 steps, default 11 | **0.18.1**: the terminal strip's neighbours: step 0 OFF, else the compartment's ladder (the default -40 dB, step 11) |
+| 67 | CROSSTALK WIRING | 32 steps, default 11 | **0.18.1**: the key crosstalk on the manuals: step 0 OFF, else the compartment's ladder (the default -40 dB, step 11) |
 | 68 | CROSSTALK FLOOR | 32 steps, default 13 | **0.18.0**: the contribution floor: step 0 OFF (no floor: every contribution is kept, the most work), else step k is -120 + 2(k - 1) dB (-120 .. -60 dB; the default -96 dB, setBfree's 0.0000158) |
 | 69 | CROSSTALK MINIMUM | 32 steps, default 0 | **0.18.0**: the minimum contribution: step 0 OFF (the default), else -120 + 2(k - 1) dB (-120 .. -60 dB) |
 | 70, 71 | PC_FAST, PC_SLOW | 100, 9 / 100, 39 | the percussion decay times (60 dB), 0.1 (i + 1) s (`perc.fastdecay`, `perc.slowdecay`) |

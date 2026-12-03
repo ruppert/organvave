@@ -268,10 +268,10 @@ const ADV_GROUPS = [
     [81, "Depth, vibrato 3 / chorus 3", 25, 18, (i) => (i / 2).toFixed(1) + " samples"]]],
   ["Crosstalk (setBfree's, 0.16.0)", [
     [84, "Crosstalk (XT): on, or off (each terminal keeps its own level)", 2, 0, (i) => (i ? "OFF" : "ON")],
-    [64, "Compartment (a terminal's share to its pair)", 32, 21, (i) => (i ? -2 * (i - 1) + " dB" : "off")],
+    [64, "Compartment (a terminal's share to its pair)", 32, 11, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
     [65, "Transformer (its neighbours)", 32, 0, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
-    [66, "Terminal strip (its neighbours)", 32, 21, (i) => (i ? -2 * (i - 1) + " dB" : "off")],
-    [67, "Wiring (the key crosstalk on the manuals)", 32, 21, (i) => (i ? -2 * (i - 1) + " dB" : "off")],
+    [66, "Terminal strip (its neighbours)", 32, 11, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
+    [67, "Wiring (the key crosstalk on the manuals)", 32, 11, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
     [68, "Floor (contributions below it are dropped)", 32, 13, (i) => (i ? -120 + 2 * (i - 1) + " dB" : "off")],
     [69, "Minimum (raised to it)", 32, 0, (i) => (i ? -120 + 2 * (i - 1) + " dB" : "off")]]]];
 const ADVC = [];                                     // { op, n, d, fmt, inp, out } of each slider
