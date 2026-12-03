@@ -251,10 +251,22 @@ def main():
     assert abs(xtl[0][6] - 10 ** (-2.5)) < 1e-12 and xtl[2][6] == xtl[0][6] and abs(xtl[3][11] - 0.01) < 1e-12 and xtl[1][0] == 0.0
     assert xtl[5][0] == 0.0 and xtl[4][0] == 0.0 and abs(xtl[4][13] - 0.0000158) < 1e-12
     L.append("/* ORG_XT_LV[6][32]: the crosstalk settings' linear levels (patch bytes 64..69: compartment, transformer, terminal strip,")
-    L.append("   wiring, floor, minimum), each step of its ladder; step 0 is OFF. The defaults are index 11, 0, 11, 11, 13, 0 (eng_organ.c ORG_ADV) */")
+    L.append("   wiring, floor, minimum), each step of its ladder; step 0 is OFF. Since 0.18.3 the compartment (row 0), the terminal strip (row 2)\n   and the wiring (row 3) are not read: LEAKAGE (ORG_XT_LEAK) drives them. The defaults: transformer 0, floor 13, minimum 0 */")
     L.append("static const float ORG_XT_LV[6][32] = {")
     for row in xtl:
         L.append("    {" + ", ".join("%.9ef" % v for v in row) + "},")
+    L.append("};")
+    L.append("")
+    # 0.18.3: LEAKAGE (patch byte 85, PRESET SETTINGS) drives the compartment, the wiring and the terminal strip together:
+    # index 0 is OFF (the whole crosstalk off), index v (1..100) is -60 + (v - 1) * 40 / 99 dB: -60 dB at 1, -20 dB at 100.
+    # The default index is 26 (-49.9 dB, about setBfree's -40 dB at the compartment and strip; the wiring moves to it too).
+    leak = [0.0] + [10 ** ((-60 + (v - 1) * 40 / 99.0) / 20.0) for v in range(1, 101)]
+    assert leak[0] == 0.0 and abs(20 * math.log10(leak[1]) + 60) < 1e-9 and abs(20 * math.log10(leak[100]) + 20) < 1e-9
+    L.append("/* ORG_XT_LEAK[101]: LEAKAGE (patch byte 85, 0.18.3): the linear level of the compartment, the wiring and the terminal strip;")
+    L.append("   index 0 is OFF (the crosstalk off), index v is -60 + (v - 1) * 40 / 99 dB (-60 dB at 1, -20 dB at 100). The default is index 26 */")
+    L.append("static const float ORG_XT_LEAK[101] = {")
+    for i in range(0, 101, 8):
+        L.append("    " + ", ".join("%.9ef" % v for v in leak[i:i + 8]) + ",")
     L.append("};")
     L.append("")
     L.append("#endif")

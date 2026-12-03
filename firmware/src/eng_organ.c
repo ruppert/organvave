@@ -24,7 +24,7 @@
  * Keys use setBfree's numbers: 0..60 the upper manual (C..C), 64..124 the lower, 128..159 the pedals; buses 0..8
  * upper (16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1'), 9..17 lower, 18..26 pedals.
  * The output is in setBfree's units: 1.0 (one wheel at full level) = 32768.
- * ADVANCED EDIT (0.9.4): setBfree's other tone generator settings, from patch bytes 57..84 (the "zero is the default" coding):
+ * ADVANCED EDIT (0.9.4): setBfree's other tone generator settings, from patch bytes 57..85 (the "zero is the default" coding):
  * the tuning, the attack and release click envelopes (rebuilt by org_env_build: setBfree's initEnvelopes with glibc's rand()
  * drawn from the same point), the percussion's times, levels and buses, the scanner's rate and depths. The defaults are the
  * tables of eng_organ_tables.h as they were, so a patch of zeros sounds as before. Built in the main loop (org_adv_poll).
@@ -627,10 +627,10 @@ enum {
     OP_ATK_MAX = 61,            /* osc.attack.click.maxlength: the longest, 62.5 % */
     OP_REL_MODEL = 62,          /* osc.release.model: 0 CLICK (default since 0.9.5; setBfree's is LINEAR), 1 COSINE, 2 LINEAR, 3 SHELF */
     OP_REL_LEVEL = 63,          /* osc.release.click.level: 0 .. 100 % in 2.5 % steps, 50 % the default (0.9.5: twice setBfree's 25 %; acts with the CLICK model) */
-    OP_XT_COMP = 64,            /* (0.16.0) the compartment: a terminal's share to its pair; step 0 OFF, else -60 .. 0 dB in 2 dB steps; the default -50 dB (step 6, 0.18.2) */
+    OP_XT_COMP = 64,            /* (0.16.0 .. 0.18.2) the compartment. 0.18.3: retired, not read; LEAKAGE (byte 85) drives it */
     OP_XT_TRANS = 65,           /* (0.16.0) the transformer's neighbours: step 0 OFF (the default), else -60 .. 0 dB */
-    OP_XT_STRIP = 66,           /* (0.16.0) the terminal strip's neighbours: step 0 OFF, else the compartment's ladder (the default -50 dB, step 6, 0.18.2) */
-    OP_XT_WIRE = 67,            /* (0.16.0) the wiring: the key crosstalk on the manuals: step 0 OFF, else the compartment's ladder (the default -40 dB, step 11) */
+    OP_XT_STRIP = 66,           /* (0.16.0 .. 0.18.2) the terminal strip. 0.18.3: retired, not read; LEAKAGE (byte 85) drives it */
+    OP_XT_WIRE = 67,            /* (0.16.0 .. 0.18.2) the wiring. 0.18.3: retired, not read; LEAKAGE (byte 85) drives it */
     OP_XT_FLOOR = 68,           /* (0.16.0) the contribution floor: step 0 OFF (no floor), else -120 .. -60 dB in 2 dB steps; the default -96 dB (step 13) */
     OP_XT_MIN = 69,             /* (0.16.0) the minimum contribution: step 0 OFF (the default), else -120 .. -60 dB */
     OP_PC_FAST = 70,            /* osc.perc.fast: the fast decay, 0.1 .. 10.0 s (60 dB) in 0.1 s steps, 1.0 s the default */
@@ -648,8 +648,9 @@ enum {
     /* version 0.9.5 */
     OP_SPLIT = 82,              /* the keyboard split: 0 off (default), 1 on: the notes of the UPPER channel below SPLIT POINT play the lower manual and the pedals */
     OP_SPLIT_PT = 83,           /* the split point: the lowest note of the upper manual, MIDI 36 .. 96, G3 (55) the default */
-    OP_XT_ON = 84,              /* (0.17.0) the crosstalk: 0 on (the default, setBfree's), 1 off (each terminal keeps its own level, no neighbours) */
-    /* 85: reserved (RELEASE GAIN, 0.9.6 .. 0.14.x; not read since 0.15.0) */
+    OP_XT_ON = 84,              /* (0.17.0 .. 0.18.2) the crosstalk on / off. 0.18.3: retired, not read; LEAKAGE (byte 85) does it (0 = off) */
+    OP_XT_LEAK = 85,            /* (0.18.3) LEAKAGE, PRESET SETTINGS: 0 the crosstalk off; 1 .. 100 the compartment, the wiring and the terminal strip
+                                 * together, -60 .. -20 dB (ORG_XT_LEAK); the default 26 (about -50 dB). Byte 85 was reserved (RELEASE GAIN) until 0.15.0 */
     OP_VIB_UP = 86,            /* (0.10.2) the upper manual through the scanner: 0 no, 1 yes; read only when OP_VIB_ROUTE is 1 */
     OP_VIB_LO = 87,            /* (0.10.2) the lower manual through the scanner: 0 no, 1 yes; read only when OP_VIB_ROUTE is 1 */
     OP_VIB_ROUTE = 88,         /* (0.10.2) 1: OP_VIB_UP and OP_VIB_LO are set; 0 (older patches): both manuals, as before. The pedals never */
@@ -671,8 +672,7 @@ static const org_adv_t ORG_ADV[] = {
     {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22}, {OP_PC_BUSA, 9, 3}, {OP_PC_BUSB, 9, 4},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
     {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
-    {OP_XT_ON, 2, 0}, {OP_XT_COMP, 32, 6}, {OP_XT_TRANS, 32, 0}, {OP_XT_STRIP, 32, 6}, {OP_XT_WIRE, 32, 11}, {OP_XT_FLOOR, 32, 13},
-    {OP_XT_MIN, 32, 0},
+    {OP_XT_TRANS, 32, 0}, {OP_XT_FLOOR, 32, 13}, {OP_XT_MIN, 32, 0}, {OP_XT_LEAK, 101, 26},
 };
 #define ORG_NADV (sizeof ORG_ADV / sizeof ORG_ADV[0])
 static const org_adv_t *org_adv_of(uint32_t op)
@@ -893,24 +893,22 @@ static void org_env_build(const uint8_t *p)
 static void org_xt_poll(void)
 {
     org_xtp_t p;
-    uint8_t b[7];
+    uint8_t b[4];                                       /* 0.18.3: bytes 65 (transformer), 68 (floor), 69 (minimum), 85 (LEAKAGE) */
     uint32_t j, same = 1;
-    for (j = 0; j < 7; j++) {                           /* b[0..5]: bytes 64..69; b[6]: the on / off byte 84 */
-        uint32_t op = j < 6 ? OP_XT_COMP + j : OP_XT_ON;
+    for (j = 0; j < 4; j++) {
+        uint32_t op = j == 0 ? OP_XT_TRANS : j == 1 ? OP_XT_FLOOR : j == 2 ? OP_XT_MIN : OP_XT_LEAK;
         b[j] = org_patch[op] <= org_pmax(op) ? org_patch[op] : 0u;
         if (b[j] != org_xt_b[j])
             same = 0;
     }
     if (same || org.ndown || org.nq)
         return;
-    if (org_ci(OP_XT_ON, b[6]) == 0) {                 /* on: setBfree's settings */
-        p.comp = ORG_XT_LV[0][org_ci(OP_XT_COMP, b[0])];
-        p.trans = ORG_XT_LV[1][org_ci(OP_XT_TRANS, b[1])];
-        p.strip = ORG_XT_LV[2][org_ci(OP_XT_STRIP, b[2])];
-        p.wire = ORG_XT_LV[3][org_ci(OP_XT_WIRE, b[3])];
-        p.floor = ORG_XT_LV[4][org_ci(OP_XT_FLOOR, b[4])];
-        p.min = ORG_XT_LV[5][org_ci(OP_XT_MIN, b[5])];
-    } else {                                           /* off: a terminal's own taper, no neighbours, no floor, no minimum */
+    if (org_ci(OP_XT_LEAK, b[3]) != 0) {               /* on: LEAKAGE sets the compartment, the wiring and the terminal strip alike */
+        p.comp = p.strip = p.wire = ORG_XT_LEAK[org_ci(OP_XT_LEAK, b[3])];
+        p.trans = ORG_XT_LV[1][org_ci(OP_XT_TRANS, b[0])];
+        p.floor = ORG_XT_LV[4][org_ci(OP_XT_FLOOR, b[1])];
+        p.min = ORG_XT_LV[5][org_ci(OP_XT_MIN, b[2])];
+    } else {                                           /* LEAKAGE 0: the crosstalk off, a terminal's own taper, no neighbours, no floor, no minimum */
         p.comp = p.trans = p.strip = p.wire = p.floor = p.min = 0.0f;
     }
     (void)org_xt_build(&p);

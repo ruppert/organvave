@@ -19,10 +19,11 @@
 #define ORG_XT_CAP 13824u                /* the table's entries: setBfree's default model needs 10687; the worst case of the settings (the floor
                                          * off, the transformer at 0 dB, the others at their defaults) needs 13703 (0.18.0) */
 
-/* the model's configuration (setBfree's defaults, except OrganVave's: compartment and terminal strip at -50 dB, 0.18.2; setBfree
- * has -40 dB: its bytes are 5, see tests/organ_test.c). transformer off, wiring -40 dB, contribution floor -96 dB, minimum off */
+/* the model's configuration: OrganVave's defaults (0.18.3). LEAKAGE (patch byte 85) sets the compartment, the wiring and the
+ * terminal strip together; its default, index 26, is -49.9 dB (setBfree has -40 dB at all three: setBfree's comparisons
+ * build its own table, tests/organ_test.c). The transformer off, the contribution floor -96 dB, the minimum off */
 typedef struct { float comp, trans, strip, wire, floor, min; } org_xtp_t;
-static const org_xtp_t ORG_XTP_DEF = {0.0031623f, 0.0f, 0.0031623f, 0.01f, 0.0000158f, 0.0f};
+static const org_xtp_t ORG_XTP_DEF = {0.003199267f, 0.0f, 0.003199267f, 0.003199267f, 0.0000158f, 0.0f};   /* LEAKAGE 26 (ORG_XT_LEAK[26]) */
 
 static uint32_t org_xt_tab[ORG_XT_CAP] __attribute__((section(".pool")));
 static uint16_t org_xt_off[97] __attribute__((section(".pool")));

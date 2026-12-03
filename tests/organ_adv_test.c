@@ -4,7 +4,7 @@
  * own tonegen.c (tests/organ_adv_ref.txt: tools/gen_organ_adv_ref.py).
  * 1. the defaults: the builders given a patch of zeros give the flash envelopes (within 2 LSB).
  * 2. setBfree's click settings: the eight attack / release envelopes (within 3 LSB of Q14).
- * 3. in the engine: the reserved bytes (28, 84, 85) are not read.
+ * 3. in the engine: the reserved bytes (28, 84) are not read.
  * 4. the tuning, the percussion and the scanner follow their bytes.
  * 5. the crosstalk settings (bytes 64..69, 0.16.0): the table waits while a key is held or queued, then follows them, and it is
  *    the table a fresh start builds from the same bytes. */
@@ -172,7 +172,7 @@ static int quiet(void)
     }
     return z && org.nacl == 0 && org.ndown == 0;
 }
-/* a chord of three keys on the upper manual, the reserved bytes set to fill (28, 85) */
+/* a chord of three keys on the upper manual, the reserved bytes set to fill (28, 84: retired in 0.18.3) */
 static void chord(int32_t *out, uint8_t fill)
 {
     uint32_t i, k;
@@ -183,8 +183,7 @@ static void chord(int32_t *out, uint8_t fill)
     org_patch[OP_UB + 2] = 8;
     org_patch[OP_UB + 3] = 8;
     org_patch[28] = fill;
-    org_patch[85] = fill;
-    org_patch[85] = fill;
+    org_patch[84] = fill;
     org_pgen++;
     org_block(0);
     org_adv_poll();
@@ -305,95 +304,113 @@ static void xt_run(int32_t *rb)
     for (i = 0; i < 128u / CTL; i++)
         org_render(rb, CTL);
 }
-/* 0.18.2: the comparisons with setBfree pin compartment and terminal strip to -40 dB (bytes 5) */
+/* 0.18.3: LEAKAGE (byte 85) sets the compartment, the wiring and the terminal strip; the comparisons with setBfree build
+ * setBfree's own table (-40 dB at all three, which no LEAKAGE index gives: -60 + (v - 1) * 40 / 99 dB) */
+static const org_xtp_t SBF = {0.01f, 0.0f, 0.01f, 0.01f, 0.0000158f, 0.0f};
+static void setbfree_build(void)
+{
+    (void)org_xt_build(&SBF);
+}
 static void pin_adv(void)
 {
     patch_zero();
-    org_patch[OP_XT_COMP] = 5;
-    org_patch[OP_XT_STRIP] = 5;
     org_pgen++;
 }
 static void xtalk(void)
 {
     static int32_t rb[CTL];
-    uint32_t n, nb, i;
+    static const uint32_t TOPS[4] = {OP_XT_TRANS, OP_XT_FLOOR, OP_XT_MIN, OP_XT_LEAK};
+    uint32_t n, nb, i, k;
+    char what[96];
+    /* setBfree's table: the builder with setBfree's values gives its 10687 contributions, none dropped */
+    org_init();
+    setbfree_build();
+    n = org_xt_off[96];
+    check("setBfree's own table: 10687 contributions, none dropped", n == 10687u && org_xt_over == 0);
+    memcpy(xt_a, org_xt_tab, n * sizeof(uint32_t));
+    /* the default (zero bytes): LEAKAGE 26, about -50 dB at the compartment, the wiring and the strip */
     org_init();
     pin_adv();
     org_block(0);
     org_adv_poll();
-    n = org_xt_off[96];
-    check("the crosstalk table starts with setBfree's 10687 contributions, none dropped", n == 10687u && org_xt_over == 0);
-    memcpy(xt_a, org_xt_tab, n * sizeof(uint32_t));
+    nb = org_xt_off[96];
+    check("the default (LEAKAGE 26) builds its own table, none dropped", nb != 10687u && org_xt_over == 0);
+    memcpy(xt_b, org_xt_tab, nb * sizeof(uint32_t));
+    /* a setting waits while a key is held: LEAKAGE 1 (-60 dB) queued; the table follows when no key is held or queued */
     org_key(24, 1);
     xt_run(rb);
-    org_patch[OP_XT_COMP] = 8;
+    org_patch[OP_XT_LEAK] = (uint8_t)org_bi(OP_XT_LEAK, 1u);
     org_pgen++;
     org_block(0);
     org_adv_poll();
-    check("a crosstalk setting waits while a key is held: the table is still setBfree's",
-          org_xt_off[96] == n && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
+    check("a crosstalk setting waits while a key is held: the table is still the default's",
+          org_xt_off[96] == nb && memcmp(xt_b, org_xt_tab, nb * sizeof(uint32_t)) == 0);
     org_key(24, 0);
     xt_run(rb);
     org_adv_poll();
-    nb = org_xt_off[96];
-    check("the table follows the setting once no key is held or queued",
-          org_xt_over == 0 && (nb != n || memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) != 0) && org.ndown == 0 && org.nq == 0);
-    memcpy(xt_b, org_xt_tab, nb * sizeof(uint32_t));
+    k = org_xt_off[96];
+    check("the table follows LEAKAGE 1 once no key is held or queued",
+          org_xt_over == 0 && k != nb && org.ndown == 0 && org.nq == 0);
+    memcpy(xt_a, org_xt_tab, k * sizeof(uint32_t));
     org_init();
-    pin_adv();
-    org_patch[OP_XT_COMP] = 8;
+    org_patch[OP_XT_LEAK] = (uint8_t)org_bi(OP_XT_LEAK, 1u);
     org_pgen++;
     org_block(0);
     org_adv_poll();
-    check("  .. and it is the table a fresh start builds from the same bytes",
-          org_xt_off[96] == nb && memcmp(xt_b, org_xt_tab, nb * sizeof(uint32_t)) == 0);
-    for (i = 0; i < 6u; i++) {
-        uint32_t op = OP_XT_COMP + i;
-        check("  .. ADVANCED: the setting's bytes are in range (0 .. its steps - 1)", org_patch[op] <= org_pmax(op));
-    }
-    patch_zero();                                       /* zero bytes: OrganVave's default (-50 dB compartment and strip, 0.18.2) */
-    org_block(0);
-    org_adv_poll();
-    check("zero bytes give OrganVave's default table (not setBfree's): none dropped", org_xt_off[96] != 10687u && org_xt_over == 0);
-    pin_adv();
-    org_block(0);
-    org_adv_poll();
-    check("bytes 5 at compartment and strip (setBfree's -40 dB) give setBfree's table again", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
-    pin_adv();
-    org_patch[OP_XT_ON] = 1;
-    org_pgen++;
-    org_block(0);
-    org_adv_poll();
-    check("CROSSTALK (XT) off: each terminal keeps its own level, the table is smaller and none is dropped",
-          org_xt_off[96] > 0 && org_xt_off[96] < 10687u && org_xt_over == 0);
-    pin_adv();
-    org_block(0);
-    org_adv_poll();
-    check("  .. and on again: setBfree's table", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
-    /* each function's OFF (step 0): the compartment, the terminal strip and the wiring cut their work (fewer entries); the floor
-     * off keeps every contribution (more entries, the table has room for the worst case: 13703 of ORG_XT_CAP 13824) */
+    check("  .. and it is the table a fresh start builds from the same byte",
+          org_xt_off[96] == k && memcmp(xt_a, org_xt_tab, k * sizeof(uint32_t)) == 0);
+    for (i = 0; i < 4u; i++)
+        check("  .. ADVANCED: the setting's byte is in range", org_patch[TOPS[i]] <= org_pmax(TOPS[i]));
+    /* the LEAKAGE levels: the table gets bigger as the level rises; the worst case (LEAKAGE 100, transformer on, floor off)
+     * must fit ORG_XT_CAP, or entries are dropped (org_xt_over) */
     {
-        static const uint32_t OPS[6] = {OP_XT_COMP, OP_XT_TRANS, OP_XT_STRIP, OP_XT_WIRE, OP_XT_FLOOR, OP_XT_MIN};
-        uint32_t k, cnt[6];
-        for (k = 0; k < 6u; k++) {
+        static const uint32_t LV[3] = {1u, 26u, 100u};
+        for (k = 0; k < 3u; k++) {
             pin_adv();
-            org_patch[OPS[k]] = (uint8_t)org_bi(OPS[k], 0u);
+            org_patch[OP_XT_LEAK] = (uint8_t)org_bi(OP_XT_LEAK, LV[k]);
             org_pgen++;
             org_block(0);
             org_adv_poll();
-            cnt[k] = org_xt_off[96];
-            if (k == 4u)
-                check("  .. the floor off: every contribution kept, none dropped (the table has room)", org_xt_over == 0 && cnt[k] > 10687u);
-            else if (k == 1u || k == 5u)
-                check("  .. the transformer / minimum OFF is setBfree's default: the same table", cnt[k] == 10687u);
-            else
-                check("  .. the compartment / terminal strip / wiring OFF cut their work: fewer entries", cnt[k] < 10687u && org_xt_over == 0);
+            snprintf(what, sizeof what, "  .. LEAKAGE %u: %u contributions, none dropped", (unsigned)LV[k], (unsigned)org_xt_off[96]);
+            check(what, org_xt_over == 0);
         }
+        pin_adv();
+        org_patch[OP_XT_LEAK] = (uint8_t)org_bi(OP_XT_LEAK, 100u);
+        org_patch[OP_XT_TRANS] = (uint8_t)org_bi(OP_XT_TRANS, 31u);
+        org_patch[OP_XT_FLOOR] = (uint8_t)org_bi(OP_XT_FLOOR, 0u);
+        org_pgen++;
+        org_block(0);
+        org_adv_poll();
+        snprintf(what, sizeof what, "  .. the worst case (LEAKAGE 100, transformer on, floor off): %u of %u, none dropped",
+                 (unsigned)org_xt_off[96], (unsigned)ORG_XT_CAP);
+        check(what, org_xt_over == 0 && org_xt_off[96] <= ORG_XT_CAP);
     }
+    /* LEAKAGE 0: the crosstalk off, each terminal keeps its own level: fewer entries, none dropped */
+    pin_adv();
+    org_patch[OP_XT_LEAK] = (uint8_t)org_bi(OP_XT_LEAK, 0u);
+    org_pgen++;
+    org_block(0);
+    org_adv_poll();
+    check("LEAKAGE 0 (crosstalk off): the table is smaller and none is dropped",
+          org_xt_off[96] > 0 && org_xt_off[96] < nb && org_xt_over == 0);
+    /* the floor OFF keeps every contribution (more entries); the transformer and the minimum OFF are the default's */
+    pin_adv();
+    org_patch[OP_XT_FLOOR] = (uint8_t)org_bi(OP_XT_FLOOR, 0u);
+    org_pgen++;
+    org_block(0);
+    org_adv_poll();
+    check("  .. the floor off: every contribution kept, none dropped (the table has room)", org_xt_over == 0 && org_xt_off[96] > nb);
+    pin_adv();
+    org_patch[OP_XT_TRANS] = (uint8_t)org_bi(OP_XT_TRANS, 0u);
+    org_patch[OP_XT_MIN] = (uint8_t)org_bi(OP_XT_MIN, 0u);
+    org_pgen++;
+    org_block(0);
+    org_adv_poll();
+    check("  .. the transformer / minimum OFF is the default's table", org_xt_off[96] == nb);
     pin_adv();
     org_block(0);
     org_adv_poll();
-    check("  .. and setBfree's table again", org_xt_off[96] == 10687u && memcmp(xt_a, org_xt_tab, n * sizeof(uint32_t)) == 0);
+    check("  .. and back to the default table", org_xt_off[96] == nb && memcmp(xt_b, org_xt_tab, nb * sizeof(uint32_t)) == 0);
 }
 
 int main(void)

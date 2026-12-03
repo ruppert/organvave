@@ -266,14 +266,11 @@ const ADV_GROUPS = [
     [79, "Depth, vibrato 1 / chorus 1", 25, 6, (i) => (i / 2).toFixed(1) + " samples"],
     [80, "Depth, vibrato 2 / chorus 2", 25, 12, (i) => (i / 2).toFixed(1) + " samples"],
     [81, "Depth, vibrato 3 / chorus 3", 25, 18, (i) => (i / 2).toFixed(1) + " samples"]]],
-  ["Crosstalk (setBfree's, 0.16.0)", [
-    [84, "Crosstalk (XT): on, or off (each terminal keeps its own level)", 2, 0, (i) => (i ? "OFF" : "ON")],
-    [64, "Compartment (a terminal's share to its pair)", 32, 6, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
+  ["Crosstalk (0.16.0; LEAKAGE 0.18.3)", [
     [65, "Transformer (its neighbours)", 32, 0, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
-    [66, "Terminal strip (its neighbours)", 32, 6, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
-    [67, "Wiring (the key crosstalk on the manuals)", 32, 11, (i) => (i ? -2 * (31 - i) + " dB" : "off")],
     [68, "Floor (contributions below it are dropped)", 32, 13, (i) => (i ? -120 + 2 * (i - 1) + " dB" : "off")],
-    [69, "Minimum (raised to it)", 32, 0, (i) => (i ? -120 + 2 * (i - 1) + " dB" : "off")]]]];
+    [69, "Minimum (raised to it)", 32, 0, (i) => (i ? -120 + 2 * (i - 1) + " dB" : "off")],
+    [85, "LEAKAGE: 0 the crosstalk off; 1 .. 100 the compartment, the wiring and the terminal strip together (-60 .. -20 dB)", 101, 26, (i) => (i ? String(i) : "OFF")]]]];
 const ADVC = [];                                     // { op, n, d, fmt, inp, out } of each slider
 
 const speedText = (i, base) => Math.floor(((base * ROT_SPF[i]) >> 8) * 3 / 50) + " rpm";

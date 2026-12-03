@@ -101,14 +101,12 @@ static double freq_zc(const float *y, uint32_t n)
     }
 }
 
-/* 0.18.2: OrganVave's default compartment and terminal strip are -50 dB; setBfree's are -40 dB, the bytes 5 (step 11 - 6).
- * The comparisons with setBfree's dump pin them to -40 dB */
+/* 0.18.3: LEAKAGE (byte 85) cannot give setBfree's -40 dB at the compartment, the wiring and the strip (its levels run
+ * -60 .. -20 dB, -40 dB falls between two indices), so the comparisons with setBfree build setBfree's own table */
+static const org_xtp_t SBF = {0.01f, 0.0f, 0.01f, 0.01f, 0.0000158f, 0.0f};
 static void pin_setbfree(void)
 {
-    org_patch[OP_XT_COMP] = 5;
-    org_patch[OP_XT_STRIP] = 5;
-    org_pgen++;
-    org_adv_poll();
+    (void)org_xt_build(&SBF);
 }
 /* render a case as sbf_ref does: key events at fragment starts (times in s); temp 1 gear 60, 2 gear 50, 0 equal
  * (sbf_ref's TEMP); returns the samples written to y (at most cap) */
