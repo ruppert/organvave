@@ -397,6 +397,53 @@ static void xtalk(void)
     check("  .. and back to the default table", org_xt_off[96] == nb && memcmp(xt_b, org_xt_tab, nb * sizeof(uint32_t)) == 0);
 }
 
+/* 0.18.5: the CLICK at 0 % is no click. A key's onset and its release are steps as big as the wave's own, not bigger: the
+ * biggest sample-to-sample step at the onset (and after the key off) stays within 2 % of the steady wave's step */
+static uint32_t click_step(uint32_t a, uint32_t b, const int32_t *x)
+{
+    uint32_t i, mx = 0;
+    for (i = a; i + 1 < b; i++) {
+        int32_t d = x[i + 1] - x[i];
+        uint32_t u = (uint32_t)(d < 0 ? -d : d);
+        if (u > mx)
+            mx = u;
+    }
+    return mx;
+}
+static void click_render(uint32_t atk_idx, uint32_t rel_idx, uint32_t *steady, uint32_t *onset, uint32_t *rel)
+{
+    static int32_t buf[12288];
+    static int32_t rb[CTL];
+    uint32_t i;
+    (void)rb;
+    org_init();
+    patch_zero();
+    org_patch[OP_UB + 2] = 8;                                   /* the upper 8 foot at full */
+    org_patch[OP_ATK_LEVEL] = (uint8_t)org_bi(OP_ATK_LEVEL, atk_idx);
+    org_patch[OP_REL_LEVEL] = (uint8_t)org_bi(OP_REL_LEVEL, rel_idx);
+    org_pgen++;
+    org_block(0);
+    org_adv_poll();
+    org_key(24, 1);
+    for (i = 0; i < 8192u; i += CTL)
+        org_render(buf + i, CTL);
+    org_key(24, 0);
+    for (i = 8192u; i < 12288u; i += CTL)
+        org_render(buf + i, CTL);
+    *steady = click_step(4096u, 4352u, buf);
+    *onset = click_step(0u, 256u, buf);
+    *rel = click_step(8192u, 8448u, buf);
+}
+static void click_zero(void)
+{
+    uint32_t steady, onset, rel, steady20, onset20, rel20;
+    click_render(0u, 0u, &steady, &onset, &rel);
+    click_render(20u, 20u, &steady20, &onset20, &rel20);
+    check("the CLICK at 0 %: the onset makes no step bigger than the steady wave's (2 %)", onset <= steady + steady / 50u + 1u);
+    check("  .. and the release makes none either", rel <= steady + steady / 50u + 1u);
+    check("  .. while the default CLICK (20 %) makes a step several times the wave's (the designed click)", onset20 > 3u * steady20);
+}
+
 int main(void)
 {
     org_init();
@@ -404,6 +451,7 @@ int main(void)
     reference();
     engine();
     xtalk();
+    click_zero();
     params();
     printf(bad ? "organ adv: %d FAILED\n" : "organ adv: all ok\n", bad);
     return bad != 0;

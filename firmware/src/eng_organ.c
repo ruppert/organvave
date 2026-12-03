@@ -851,6 +851,10 @@ static void org_env_build(const uint8_t *p)
     uint32_t mn = (org_ci(OP_ATK_MIN, p[OP_ATK_MIN]) * 16u) / 5u;                       /* (int)(128 * n / 40) */
     uint32_t mx = (org_ci(OP_ATK_MAX, p[OP_ATK_MAX]) * 16u) / 5u;
     uint32_t bound = mx > mn ? mx - mn : 1u;
+    if (am == 0u && alq == 0)                                       /* 0.18.5: the CLICK at 0 % is no click: the smooth cosine ramp */
+        am = 1u;                                                    /* (the burst at 0 gates the note: a step at its start and end) */
+    if (rm == 0u && rlq == 0)
+        rm = 1u;
     memcpy(g.r, ORG_RAND_RING, sizeof g.r);
     g.c = 0;
     for (b = 0; b < 8u; b++) {
