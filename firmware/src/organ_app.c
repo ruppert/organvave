@@ -1728,10 +1728,12 @@ static void scr_home(void)
         int32_t dg = home_ang_drv(), rv = home_ang_rev();
         home_knob(HU(291), HU(506) + R2_DY, dg);
         home_knob(HU(365), HU(506) + R2_DY, rv);
+        home_knob(HU(439), HU(506) + R2_DY, 0);                 /* CLICK: no function yet (restored, 0.18.2); the pointer stays at the middle */
         home_knob(HU(513), HU(506) + R2_DY, 135 - (int32_t)org_patch[OP_EXPR] * 270 / 60);   /* EXPR: the output volume; full clockwise at 0 */
     }
     ctext(HU(291), HU(542) + R2_DY, &AF_X, "DRIVE", RGB565(0xff, 0xff, 0xff), BLACK);
     ctext(HU(365), HU(542) + R2_DY, &AF_X, "REV", RGB565(0xff, 0xff, 0xff), BLACK);
+    ctext(HU(439), HU(542) + R2_DY, &AF_X, "CLICK", RGB565(0xff, 0xff, 0xff), BLACK);
     ctext(HU(513), HU(542) + R2_DY, &AF_X, "EXPR", RGB565(0xff, 0xff, 0xff), BLACK);
     /* the region SELECT picked: an orange frame round the vibrato's row, the percussion tabs, the four knobs */
     {
@@ -2349,12 +2351,13 @@ static void home_knobs(void)
             if ((s = panel_enc(EN_K1 + k)) != 0)
                 oa_adj(2u, k, s);                         /* PERC, SOFT, FAST, 3RD */
         break;
-    default:                                              /* DRIVE, REVERB, EXPR (the CLICK knob went with ATTACK GAIN, 0.15.0) */
+    default:                                              /* DRIVE, REVERB, CLICK (no function yet), EXPR */
         if ((s = panel_enc(EN_K1)) != 0) {
             oa_adj(4u, 1u, s);                          /* the GAIN row */
         }
         if ((s = panel_enc(EN_K1 + 1)) != 0)
             oa_adj(5u, 0u, s);
+        (void)panel_enc(EN_K1 + 2);                           /* CLICK: no function yet (0.18.2) */
         if ((s = panel_enc(EN_K1 + 3)) != 0)                  /* EXPR: the output volume; clockwise is louder (0 full, 60 dB down) */
             org_set(OP_EXPR, (uint32_t)clamp((int32_t)org_patch[OP_EXPR] - s, 0, 60));
         break;

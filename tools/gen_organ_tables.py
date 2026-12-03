@@ -247,7 +247,8 @@ def main():
            [0.0] + [10 ** ((-120 + 2 * (k - 1)) / 20.0) for k in range(1, 32)],
            [0.0] + [10 ** ((-120 + 2 * (k - 1)) / 20.0) for k in range(1, 32)]]
     xtl[4][13] = 0.0000158                                    # setBfree's floor (the literal of its defaultCrosstalk)
-    assert abs(xtl[0][11] - 0.01) < 1e-12 and xtl[1][0] == 0.0 and xtl[2][11] == xtl[0][11] and xtl[3][11] == xtl[0][11]
+    # 0.18.2: compartment and terminal strip default to -50 dB (step 6); wiring stays at -40 dB (step 11)
+    assert abs(xtl[0][6] - 10 ** (-2.5)) < 1e-12 and xtl[2][6] == xtl[0][6] and abs(xtl[3][11] - 0.01) < 1e-12 and xtl[1][0] == 0.0
     assert xtl[5][0] == 0.0 and xtl[4][0] == 0.0 and abs(xtl[4][13] - 0.0000158) < 1e-12
     L.append("/* ORG_XT_LV[6][32]: the crosstalk settings' linear levels (patch bytes 64..69: compartment, transformer, terminal strip,")
     L.append("   wiring, floor, minimum), each step of its ladder; step 0 is OFF. The defaults are index 11, 0, 11, 11, 13, 0 (eng_organ.c ORG_ADV) */")

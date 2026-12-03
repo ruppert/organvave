@@ -101,6 +101,15 @@ static double freq_zc(const float *y, uint32_t n)
     }
 }
 
+/* 0.18.2: OrganVave's default compartment and terminal strip are -50 dB; setBfree's are -40 dB, the bytes 5 (step 11 - 6).
+ * The comparisons with setBfree's dump pin them to -40 dB */
+static void pin_setbfree(void)
+{
+    org_patch[OP_XT_COMP] = 5;
+    org_patch[OP_XT_STRIP] = 5;
+    org_pgen++;
+    org_adv_poll();
+}
 /* render a case as sbf_ref does: key events at fragment starts (times in s); temp 1 gear 60, 2 gear 50, 0 equal
  * (sbf_ref's TEMP); returns the samples written to y (at most cap) */
 static uint32_t render_case(const char *bar, double secs, const char *events, int temp, double swell, float *y,
@@ -111,6 +120,7 @@ static uint32_t render_case(const char *bar, double secs, const char *events, in
     int ek[256], eon[256];
     char *ev = strdup(events), *s;
     org_init();
+    pin_setbfree();
     org.temp = (uint8_t)(temp == 1 ? 0 : temp == 2 ? 1 : 2);
     org.swell = (uint16_t)(swell * 32768);
     org.sw = (int32_t)org.swell << 9;                               /* (the reference starts at its swell) */
@@ -193,6 +203,7 @@ int main(int argc, char **argv)
         for (b = 0; b < 9; b++) {
             double f;
             org_init();
+            pin_setbfree();
             bars(bar[b]);
             org_key(24, 1);
             run(buf, N1);
@@ -208,11 +219,13 @@ int main(int argc, char **argv)
             check(what, worst < 0.02);
         }
         org_init();
+        pin_setbfree();
         bars("004000000");
         org_key(24, 1);
         run(buf, N1);
         r4 = rms(buf + 1024, N1 - 1024);
         org_init();
+        pin_setbfree();
         bars("001000000");
         org_key(24, 1);
         run(buf, N1);
@@ -277,6 +290,7 @@ int main(int argc, char **argv)
         float lv = 0;
         const uint32_t *c;
         org_init();
+        pin_setbfree();
         c = org_contrib(24, &n, &boff);
         for (i = 0; i < n; i++)
             if ((c[i] >> 25) == 1 && ((c[i] >> 20) & 31u) == 3)

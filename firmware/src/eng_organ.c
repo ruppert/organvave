@@ -627,9 +627,9 @@ enum {
     OP_ATK_MAX = 61,            /* osc.attack.click.maxlength: the longest, 62.5 % */
     OP_REL_MODEL = 62,          /* osc.release.model: 0 CLICK (default since 0.9.5; setBfree's is LINEAR), 1 COSINE, 2 LINEAR, 3 SHELF */
     OP_REL_LEVEL = 63,          /* osc.release.click.level: 0 .. 100 % in 2.5 % steps, 50 % the default (0.9.5: twice setBfree's 25 %; acts with the CLICK model) */
-    OP_XT_COMP = 64,            /* (0.16.0) the compartment: a terminal's share to its pair; step 0 OFF, else -60 .. 0 dB in 2 dB steps; the default -40 dB (step 11) */
+    OP_XT_COMP = 64,            /* (0.16.0) the compartment: a terminal's share to its pair; step 0 OFF, else -60 .. 0 dB in 2 dB steps; the default -50 dB (step 6, 0.18.2) */
     OP_XT_TRANS = 65,           /* (0.16.0) the transformer's neighbours: step 0 OFF (the default), else -60 .. 0 dB */
-    OP_XT_STRIP = 66,           /* (0.16.0) the terminal strip's neighbours: step 0 OFF, else the compartment's ladder (the default -40 dB, step 11) */
+    OP_XT_STRIP = 66,           /* (0.16.0) the terminal strip's neighbours: step 0 OFF, else the compartment's ladder (the default -50 dB, step 6, 0.18.2) */
     OP_XT_WIRE = 67,            /* (0.16.0) the wiring: the key crosstalk on the manuals: step 0 OFF, else the compartment's ladder (the default -40 dB, step 11) */
     OP_XT_FLOOR = 68,           /* (0.16.0) the contribution floor: step 0 OFF (no floor), else -120 .. -60 dB in 2 dB steps; the default -96 dB (step 13) */
     OP_XT_MIN = 69,             /* (0.16.0) the minimum contribution: step 0 OFF (the default), else -120 .. -60 dB */
@@ -671,7 +671,7 @@ static const org_adv_t ORG_ADV[] = {
     {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22}, {OP_PC_BUSA, 9, 3}, {OP_PC_BUSB, 9, 4},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
     {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
-    {OP_XT_ON, 2, 0}, {OP_XT_COMP, 32, 11}, {OP_XT_TRANS, 32, 0}, {OP_XT_STRIP, 32, 11}, {OP_XT_WIRE, 32, 11}, {OP_XT_FLOOR, 32, 13},
+    {OP_XT_ON, 2, 0}, {OP_XT_COMP, 32, 6}, {OP_XT_TRANS, 32, 0}, {OP_XT_STRIP, 32, 6}, {OP_XT_WIRE, 32, 11}, {OP_XT_FLOOR, 32, 13},
     {OP_XT_MIN, 32, 0},
 };
 #define ORG_NADV (sizeof ORG_ADV / sizeof ORG_ADV[0])
