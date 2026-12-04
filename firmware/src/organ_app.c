@@ -1531,6 +1531,7 @@ static void home_tab(int32_t x, int32_t y, int32_t w, int32_t h, const char *s, 
 }
 
 /* a knob of the panel: a dark disc with its amber pointer, its scale's dots; a = -135 .. 135 degrees from noon */
+static uint32_t home_click_idx(void);               /* (defined with the HOME knobs, 0.18.6) */
 static void home_knob(int32_t cx, int32_t cy, int32_t a)
 {
     int32_t i;
@@ -1722,7 +1723,7 @@ static void scr_home(void)
         int32_t dg = home_ang_drv(), rv = home_ang_rev();
         home_knob(HU(291), HU(506) + R2_DY, dg);
         home_knob(HU(365), HU(506) + R2_DY, rv);
-        home_knob(HU(439), HU(506) + R2_DY, 0);                 /* CLICK: no function yet (restored, 0.18.2); the pointer stays at the middle */
+        home_knob(HU(439), HU(506) + R2_DY, -135 + (int32_t)home_click_idx() * 270 / 40);   /* CLICK: the pointer is the click level (0.18.6) */
         home_knob(HU(513), HU(506) + R2_DY, 135 - (int32_t)org_patch[OP_EXPR] * 270 / 60);   /* EXPR: the output volume; full clockwise at 0 */
     }
     ctext(HU(291), HU(542) + R2_DY, &AF_X, "DRIVE", RGB565(0xff, 0xff, 0xff), BLACK);
@@ -2297,6 +2298,19 @@ static void home_drw(uint32_t op, int32_t s)              /* a drawbar of HOME 2
 {
     org_set(op, (uint32_t)clamp((int32_t)org_patch[op] + s, 0, 8));
 }
+/* 0.18.6: the HOME CLICK knob sets ATTACK CLICK and RELEASE CLICK together: index 0 is 0 % (both), 40 the maximum (ATTACK
+ * 200 %, RELEASE 100 %). One detent is one index; clockwise is more (the knob's angle grows clockwise) */
+static uint32_t home_click_idx(void)
+{
+    return org_ci(OP_ATK_LEVEL, org_patch[OP_ATK_LEVEL]);
+}
+static void home_click(int32_t s)
+{
+    int32_t v = clamp((int32_t)home_click_idx() + s, 0, 40);
+    org_set(OP_ATK_LEVEL, org_bi(OP_ATK_LEVEL, (uint32_t)v));
+    org_set(OP_REL_LEVEL, org_bi(OP_REL_LEVEL, (uint32_t)v));
+}
+
 static void home_knobs(void)
 {
     int32_t s;
@@ -2345,13 +2359,14 @@ static void home_knobs(void)
             if ((s = panel_enc(EN_K1 + k)) != 0)
                 oa_adj(2u, k, s);                         /* PERC, SOFT, FAST, 3RD */
         break;
-    default:                                              /* DRIVE, REVERB, CLICK (no function yet), EXPR */
+    default:                                              /* DRIVE, REVERB, CLICK, EXPR */
         if ((s = panel_enc(EN_K1)) != 0) {
             oa_adj(4u, 1u, s);                          /* the GAIN row */
         }
         if ((s = panel_enc(EN_K1 + 1)) != 0)
             oa_adj(5u, 0u, s);
-        (void)panel_enc(EN_K1 + 2);                           /* CLICK: no function yet (0.18.2) */
+        if ((s = panel_enc(EN_K1 + 2)) != 0)                  /* CLICK: ATTACK and RELEASE CLICK together, 0 .. the maximum (0.18.6) */
+            home_click(s);
         if ((s = panel_enc(EN_K1 + 3)) != 0)                  /* EXPR: the output volume; clockwise is louder (0 full, 60 dB down) */
             org_set(OP_EXPR, (uint32_t)clamp((int32_t)org_patch[OP_EXPR] - s, 0, 60));
         break;

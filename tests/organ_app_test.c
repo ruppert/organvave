@@ -1094,5 +1094,25 @@ int main(int argc, char **argv)
     bad += check("  .. the drawbar presets are the factory ones", oa_dbp_tab[0][0] == OA_DBP[0][0]);
 
     printf("%s\n", bad ? "ORGAN APP TEST FAILED" : "organ app test passed");
+    /* 0.18.6: the HOME CLICK knob: ATTACK CLICK and RELEASE CLICK together, index 0 .. 40 (the maximum: 200 %, 100 %) */
+    reset();
+    memset(org_patch, 0, sizeof org_patch);
+    org_pgen++;
+    bad += check("HOME CLICK knob: the default is the centre (index 20) for both click levels",
+                 home_click_idx() == 20u && org_ci(OP_REL_LEVEL, org_patch[OP_REL_LEVEL]) == 20u);
+    home_click(1);
+    bad += check("HOME CLICK knob: one detent moves both click levels one index",
+                 org_ci(OP_ATK_LEVEL, org_patch[OP_ATK_LEVEL]) == 21u && org_ci(OP_REL_LEVEL, org_patch[OP_REL_LEVEL]) == 21u);
+    home_click(100);
+    bad += check("HOME CLICK knob: turned up to the end, both levels at their maximum (40)",
+                 org_ci(OP_ATK_LEVEL, org_patch[OP_ATK_LEVEL]) == 40u && org_ci(OP_REL_LEVEL, org_patch[OP_REL_LEVEL]) == 40u);
+    home_click(1);
+    bad += check("HOME CLICK knob: the maximum does not go past 40", home_click_idx() == 40u);
+    home_click(-100);
+    bad += check("HOME CLICK knob: turned down to the end, both levels at 0 (no click)",
+                 org_ci(OP_ATK_LEVEL, org_patch[OP_ATK_LEVEL]) == 0u && org_ci(OP_REL_LEVEL, org_patch[OP_REL_LEVEL]) == 0u);
+    home_click(-1);
+    bad += check("HOME CLICK knob: the minimum does not go below 0", home_click_idx() == 0u);
+    reset();
     return bad != 0;
 }
