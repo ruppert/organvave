@@ -260,7 +260,7 @@ static void params(void)
     org_patch[OP_PC_FAST] = (uint8_t)org_bi(OP_PC_FAST, 4);                 /* 0.5 s */
     org_patch[OP_PC_NORM] = (uint8_t)org_bi(OP_PC_NORM, 6);                 /* -6 dB */
     org_patch[OP_PC_GAIN] = (uint8_t)org_bi(OP_PC_GAIN, 44);                /* 22.0 */
-    org_patch[OP_PC_BUSA] = (uint8_t)org_bi(OP_PC_BUSA, 5);
+    org_patch[OP_PC_BUSA] = 7;                                              /* retired (0.18.7): a byte that is not read */
     org_patch[OP_PC_TRIG] = (uint8_t)org_bi(OP_PC_TRIG, 0);                 /* none */
     org_patch[OP_SC_HZ] = (uint8_t)org_bi(OP_SC_HZ, 13 + 4 * 4);            /* 11.25 Hz */
     org_patch[OP_SC_V2] = (uint8_t)org_bi(OP_SC_V2, 2);                     /* 1.0 */
@@ -269,7 +269,7 @@ static void params(void)
     check("PERC FAST 0.5 s: the decay per block is 60 dB in 0.5 s", org.pdec_fast == (uint16_t)lround(65536 * pow(10.0, -96.0 / (44100.0 * 0.5))));
     check("PERC NORMAL -6 dB and GAIN 22: the envelope starts at 22 x 0.501", fabs((double)org.pe_norm / 16777216.0 - 22.0 * pow(10.0, -0.3)) < 0.01);
     check("PERC SOFT at its default keeps setBfree's start (5.5132) only with the default gain", org.pe_soft != ORG_PERC_SOFT);
-    check("PERC BUS A 5, TRIG none", org.pbusa == 5u && org.ptrig == -1);
+    check("PERC BUS A and B retired: the buses stay 3 and 4 whatever the bytes say, TRIG none", org.pbusa == 3u && org.pbusb == 4u && org.ptrig == -1);
     check("SCANNER 11.25 Hz and VIB2 depth 1.0", fabs((double)org.vinc / (double)ORG_VIB_INC - 11.25 / 7.25) < 1e-5 && org.vamp2[1] == 2u);
     org_rst();
     org_block(0);

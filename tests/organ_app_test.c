@@ -663,7 +663,7 @@ int main(int argc, char **argv)
             press(B_EDIT);
             bad += check("PRESET SETTINGS (was ADVANCED EDIT): opened from HOME by one EDIT", oa_page == 8);
             h_a = frame_hash();
-            bad += check("  .. 22 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 22 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
+            bad += check("  .. 18 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 16 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
             turn(EN_SELECT, 1);
             bad += check("  .. SELECT picks the next row (SPLIT)", oa_row[8] == 1);
             turn(EN_ALGO, 1);
@@ -682,11 +682,11 @@ int main(int argc, char **argv)
             org_set(OP_SPLIT_PT, 0);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, 1);
-            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 21);
+            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 15);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, -1);
             bad += check("  .. and at the first", oa_row[8] == 0);
-            for (r = 0; r < 21u; r++) {
+            for (r = 0; r < OA_NR[8]; r++) {
                 uint32_t op = OA_AOP[r], rows_ok;
                 if (op == OA_VOL)                                /* (VOLUME is the preset's level: the check below is the patch's) */
                     continue;
@@ -703,16 +703,15 @@ int main(int argc, char **argv)
             {
                 oa_val_t v;
                 memset(org_patch + OP_TUNING, 0, ORG_PSIZE - OP_TUNING);
-                oa_val(8u, 16u, &v);
+                oa_val(8u, 10u, &v);
                 bad += check("  .. PERC TRIGGER 1'", !strcmp(v.t, "1'"));
-                oa_val(8u, 17u, &v);
-                bad += check("  .. SCAN RATE 7.25 HZ", !strcmp(v.t, "7.25 HZ"));
-                oa_val(8u, 9u, &v);
+                oa_val(8u, 11u, &v);
+                bad += check("  .. VIBRATO RATE 7.25 HZ", !strcmp(v.t, "7.25 HZ") && !strcmp(OA_LB[8][11], "VIBRATO RATE"));
+                oa_val(8u, 5u, &v);
                 bad += check("  .. PERC FAST 1.0 S", !strcmp(v.t, "1.0 S"));
-                oa_val(8u, 13u, &v);
+                oa_val(8u, 9u, &v);
                 bad += check("  .. PERC GAIN 11.0", !strcmp(v.t, "11.0"));
-                oa_val(8u, 8u, &v);
-                bad += check("  .. RELEASE MODEL CLICK (the default since 0.9.5)", !strcmp(v.t, "CLICK"));
+                bad += check("  .. no PERC BUS A / B rows (retired in 0.18.7)", !strstr(OA_LB[8][10], "BUS") && OA_NR[8] == 16);
                 oa_val(8u, 3u, &v);
                 bad += check("  .. ATTACK CLICK 100 % by default (0.9.5)", !strcmp(v.t, "100 %"));
                 oa_val(8u, 4u, &v);

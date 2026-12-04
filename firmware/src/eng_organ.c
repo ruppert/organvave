@@ -115,7 +115,7 @@ static org_t org;
 static int16_t org_atk_ram[8][128] __attribute__((section(".pool")));
 static int16_t org_rel_ram[8][128] __attribute__((section(".pool")));
 /* what the click envelopes were built from (0: setBfree's defaults, the flash tables): the six click bytes 58..63 */
-static uint8_t org_b_env[6];
+static uint8_t org_b_env[2];                            /* 0.18.7: the two click levels (bytes 59, 63) */
 /* the CPU meter's second figure (0.9.28): TIMER5's time nested in the render (the key scan, USB audio), 1/256 of a half, averaged
  * as song.cpu_q8 (audio.c sets it). The overload check counts both: render + this is what it compares with 93 % */
 static volatile uint32_t audio_t5_q8, audio_t5_rem;
@@ -621,11 +621,11 @@ enum {
     /* ADVANCED EDIT (version 0.9.4; 0 in older patches = setBfree's defaults). Every byte is a step count N and a default index D
      * (ORG_ADV below): the index is (byte + D) % N, so a patch of zeros is the default. */
     OP_TUNING = 57,             /* osc.tuning: 408.0 .. 471.5 Hz in 0.5 Hz steps, 440 the default */
-    OP_ATK_MODEL = 58,          /* osc.attack.model: 0 CLICK (default), 1 COSINE, 2 LINEAR, 3 SHELF */
+    OP_ATK_MODEL = 58,          /* (0.9.4 .. 0.18.6) osc.attack.model. 0.18.7: retired, not read: the attack is the CLICK model */
     OP_ATK_LEVEL = 59,          /* osc.attack.click.level: 0 .. 200 % in 5 % steps, 100 % the default (0.9.5: twice setBfree's 50 %) */
-    OP_ATK_MIN = 60,            /* osc.attack.click.minlength: the shortest click burst, 0 .. 100 % of a fragment (128 samples), 12.5 % */
-    OP_ATK_MAX = 61,            /* osc.attack.click.maxlength: the longest, 62.5 % */
-    OP_REL_MODEL = 62,          /* osc.release.model: 0 CLICK (default since 0.9.5; setBfree's is LINEAR), 1 COSINE, 2 LINEAR, 3 SHELF */
+    OP_ATK_MIN = 60,            /* (0.9.4 .. 0.18.6) the shortest click burst. 0.18.7: retired, not read: 12.5 % of a fragment */
+    OP_ATK_MAX = 61,            /* (0.9.4 .. 0.18.6) the longest click burst. 0.18.7: retired, not read: 62.5 % */
+    OP_REL_MODEL = 62,          /* (0.9.4 .. 0.18.6) osc.release.model. 0.18.7: retired, not read: the release is the CLICK model */
     OP_REL_LEVEL = 63,          /* osc.release.click.level: 0 .. 100 % in 2.5 % steps, 50 % the default (0.9.5: twice setBfree's 25 %; acts with the CLICK model) */
     OP_XT_COMP = 64,            /* (0.16.0 .. 0.18.2) the compartment. 0.18.3: retired, not read; LEAKAGE (byte 85) drives it */
     OP_XT_TRANS = 65,           /* (0.16.0 .. 0.18.3) the transformer. 0.18.4: retired, not read: the transformer is off */
@@ -638,8 +638,8 @@ enum {
     OP_PC_NORM = 72,            /* osc.perc.normal: the starting gain, 0 .. -12 dB in 1 dB steps, 0 dB the default */
     OP_PC_SOFT = 73,            /* osc.perc.soft: the soft one, -6 dB (0.5012) the default */
     OP_PC_GAIN = 74,            /* osc.perc.gain: the basic volume, 0 .. 22 in 0.5 steps, 11.0 the default */
-    OP_PC_BUSA = 75,            /* osc.perc.bus.a: the drawbar the 4' tone is taken from, 0 (16') .. 8 (1'); 3 (4') the default */
-    OP_PC_BUSB = 76,            /* osc.perc.bus.b: the 2 2/3' tone's, 4 the default */
+    OP_PC_BUSA = 75,            /* (0.2.0 .. 0.18.6) osc.perc.bus.a. 0.18.7: retired, not read: the 4' bus is setBfree's 3 (4') */
+    OP_PC_BUSB = 76,            /* (0.2.0 .. 0.18.6) osc.perc.bus.b. 0.18.7: retired, not read: the 2 2/3' bus is setBfree's 4 */
     OP_PC_TRIG = 77,            /* osc.perc.bus.trig: the drawbar muted while the percussion is on: none or 0 .. 8; 8 (1') the default */
     OP_SC_HZ = 78,              /* scanner.hz: the vibrato scanner, 4.0 .. 22.0 Hz in 0.25 Hz steps, 7.25 Hz the default */
     OP_SC_V1 = 79,              /* scanner.modulation.v1: VIB1 / CHO1 depth, 0 .. 12 in 0.5 steps, 3.0 the default */
@@ -667,9 +667,8 @@ enum {
  * are the older bytes 27 and 28 (N 3, D 0 and N 2, D 1: they keep their coding) */
 typedef struct { uint8_t op, n, d; } org_adv_t;
 static const org_adv_t ORG_ADV[] = {
-    {OP_TUNING, 128, 64}, {OP_ATK_MODEL, 4, 0}, {OP_ATK_LEVEL, 41, 20}, {OP_ATK_MIN, 41, 5}, {OP_ATK_MAX, 41, 25},
-    {OP_REL_MODEL, 4, 0}, {OP_REL_LEVEL, 41, 20}, {OP_PC_FAST, 100, 9}, {OP_PC_SLOW, 100, 39},
-    {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22}, {OP_PC_BUSA, 9, 3}, {OP_PC_BUSB, 9, 4},
+    {OP_TUNING, 128, 64}, {OP_ATK_LEVEL, 41, 20}, {OP_REL_LEVEL, 41, 20}, {OP_PC_FAST, 100, 9}, {OP_PC_SLOW, 100, 39},
+    {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
     {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
     {OP_XT_LEAK, 101, 26},
@@ -841,15 +840,16 @@ static void org_env_shelf(org_rnd_t *g, int16_t *out, uint32_t bound)
     for (i = 0; i < 128u; i++)
         out[i] = (int16_t)(i < start ? 0 : i == start ? 5461 : i == start + 1u ? 10923 : 16384);
 }
-/* setBfree's initEnvelopes for the eight envelopes the organ uses, with the ADVANCED EDIT settings p[OP_ATK_MODEL .. OP_REL_LEVEL] */
+/* setBfree's initEnvelopes for the eight envelopes the organ uses, with the click levels p[OP_ATK_LEVEL], p[OP_REL_LEVEL].
+ * 0.18.7: the models are CLICK (the attack and the release) and the burst lengths are the defaults (5 .. 25 of 40) */
 static void org_env_build(const uint8_t *p)
 {
     org_rnd_t g;
-    uint32_t am = org_ci(OP_ATK_MODEL, p[OP_ATK_MODEL]), rm = org_ci(OP_REL_MODEL, p[OP_REL_MODEL]), b, i;
+    uint32_t am = 0u, rm = 0u, b, i;                                    /* CLICK, CLICK */
     int32_t alq = (int32_t)((org_ci(OP_ATK_LEVEL, p[OP_ATK_LEVEL]) << 13) / 5u);       /* 5 % steps: n / 20 in Q15 (0 .. 2.0) */
     int32_t rlq = (int32_t)((org_ci(OP_REL_LEVEL, p[OP_REL_LEVEL]) << 12) / 5u);
-    uint32_t mn = (org_ci(OP_ATK_MIN, p[OP_ATK_MIN]) * 16u) / 5u;                       /* (int)(128 * n / 40) */
-    uint32_t mx = (org_ci(OP_ATK_MAX, p[OP_ATK_MAX]) * 16u) / 5u;
+    uint32_t mn = (5u * 16u) / 5u;                                      /* the shortest burst: (int)(128 * 5 / 40) */
+    uint32_t mx = (25u * 16u) / 5u;                                     /* the longest: (int)(128 * 25 / 40) */
     uint32_t bound = mx > mn ? mx - mn : 1u;
     if (am == 0u && alq == 0)                                       /* 0.18.5: the CLICK at 0 % is no click: the smooth cosine ramp */
         am = 1u;                                                    /* (the burst at 0 gates the note: a step at its start and end) */
@@ -913,12 +913,12 @@ static void org_xt_poll(void)
 
 static void org_adv_poll(void)
 {
-    static const uint8_t ZERO[6] = {0, 0, 0, 0, 0, 0};
     const uint8_t *p = org_patch;
     org_xt_poll();                                  /* the crosstalk settings (bytes 64..69, 0.16.0) */
-    if (memcmp(p + OP_ATK_MODEL, org_b_env, 6)) {
-        memcpy(org_b_env, p + OP_ATK_MODEL, 6);
-        if (memcmp(org_b_env, ZERO, 6)) {
+    if (p[OP_ATK_LEVEL] != org_b_env[0] || p[OP_REL_LEVEL] != org_b_env[1]) {
+        org_b_env[0] = p[OP_ATK_LEVEL];
+        org_b_env[1] = p[OP_REL_LEVEL];
+        if (org_b_env[0] || org_b_env[1]) {
             org_env_build(p);
             org.atk = org_atk_ram;
             org.rel = org_rel_ram;
@@ -957,8 +957,8 @@ static void org_block(struct track *t)          /* audio path, before the render
         org.pe_soft = (sc == 22u && si == 6u) ? ORG_PERC_SOFT : sc * ORG_PG[si];
         org.pdec_fast = ORG_PERC_DEC[org_ci(OP_PC_FAST, org_patch[OP_PC_FAST])];
         org.pdec_slow = ORG_PERC_DEC[org_ci(OP_PC_SLOW, org_patch[OP_PC_SLOW])];
-        org.pbusa = (uint8_t)org_ci(OP_PC_BUSA, org_patch[OP_PC_BUSA]);
-        org.pbusb = (uint8_t)org_ci(OP_PC_BUSB, org_patch[OP_PC_BUSB]);
+        org.pbusa = 3u;             /* the 4' bus, setBfree's (0.18.7: PERC BUS A is retired) */
+        org.pbusb = 4u;             /* the 2 2/3' bus, setBfree's (0.18.7: PERC BUS B is retired) */
         org.ptrig = (int8_t)((int32_t)org_ci(OP_PC_TRIG, org_patch[OP_PC_TRIG]) - 1);   /* the 1' bus is muted while the percussion is on */
         org.vinc = ORG_SCAN_INC[org_ci(OP_SC_HZ, org_patch[OP_SC_HZ])];
         org.vamp2[0] = (uint8_t)org_ci(OP_SC_V1, org_patch[OP_SC_V1]);

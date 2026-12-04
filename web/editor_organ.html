@@ -244,11 +244,7 @@ const ADV_GROUPS = [
   ["Key click and tuning", [
     [57, "Tuning (A4)", 128, 64, (i) => (408 + i / 2).toFixed(1) + " Hz"],
     [59, "Attack click level (0.9.5: 100 % is twice setBfree's)", 41, 20, pct20],
-    [60, "Attack click length, min (shorter = brighter click)", 41, 5, smp],
-    [61, "Attack click length, max", 41, 25, smp],
-    [58, "Attack model", 4, 0, (i) => ENVM[i]],
-    [63, "Release click level (0.9.5: 50 % is twice setBfree's; the Click release model)", 41, 20, pct40],
-    [62, "Release model (0.9.5: CLICK by default)", 4, 0, (i) => ENVM[i]]]],
+    [63, "Release click level (0.9.5: 50 % is twice setBfree's; the Click release model)", 41, 20, pct40]]],
   ["Keyboard split (MIDI on the upper channel)", [
     [82, "Split (off, or the notes of the upper channel below the point also play the lower manual and the pedals)", 2, 0, (i) => (i ? "On" : "Off")],
     [83, "Split point (the lowest note of the upper manual)", 61, 19, noteName]]],
@@ -258,11 +254,9 @@ const ADV_GROUPS = [
     [72, "Normal level", 13, 0, (i) => -i + " dB"],
     [73, "Soft level", 13, 6, (i) => -i + " dB"],
     [74, "Gain", 45, 22, (i) => (i / 2).toFixed(1)],
-    [75, "Second bus (4′)", 9, 3, (i) => FOOT[i]],
-    [76, "Third bus (2⅔′)", 9, 4, (i) => FOOT[i]],
     [77, "Muted drawbar", 10, 9, (i) => (i ? FOOT[i - 1] : "none")]]],
   ["Scanner vibrato", [
-    [78, "Rate", 73, 13, (i) => (4 + i / 4).toFixed(2) + " Hz"],
+    [78, "Vibrato rate", 73, 13, (i) => (4 + i / 4).toFixed(2) + " Hz"],
     [79, "Depth, vibrato 1 / chorus 1", 25, 6, (i) => (i / 2).toFixed(1) + " samples"],
     [80, "Depth, vibrato 2 / chorus 2", 25, 12, (i) => (i / 2).toFixed(1) + " samples"],
     [81, "Depth, vibrato 3 / chorus 3", 25, 18, (i) => (i / 2).toFixed(1) + " samples"]]],

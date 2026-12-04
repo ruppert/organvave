@@ -30,11 +30,9 @@ SETS = {
     "xt_more": {64: 37, 65: 21, 66: 41, 67: 41},                     # compartment -28 dB, transformer -50, strip -20, wiring -20
     "xt_parts": {64: 0, 66: 11, 67: 21, 68: 11, 69: 6},              # no compartment, strip -80 dB, wiring -60, floor -80 dB, min -90 dB
     "xt_full": {64: 46, 65: 46, 66: 46, 67: 46},                     # -10 dB everywhere: more than the RAM table holds
-    "env_click": {59: 40, 60: 2, 61: 12, 63: 24},             # attack click 200 %, bursts 6..38 samples, release click 60 %
-    "env_shelf": {58: 3, 62: 3, 60: 3, 61: 15},                      # shelf attack, shelf release
-    "env_cosine": {58: 1, 62: 1},
-    "env_linear": {58: 2, 62: 2, 63: 40},                            # linear attack, linear release (setBfree's), release level 100 %
+    "env_click": {59: 40, 63: 24},                                   # attack click 200 %, release click 60 %; the bursts at their fixed defaults (0.18.7)
 }
+# 0.18.7: the models (58, 62) and the burst lengths (60, 61) are retired, so the shelf, cosine and linear sets are gone.
 
 
 def run(idx):

@@ -1071,10 +1071,10 @@ longer, and the shorter 0.9.3 one is still accepted.
 | byte | `OP_` | N, D | meaning of a step i |
 | --- | --- | --- | --- |
 | 57 | TUNING | 128, 64 | the wheels' tuning, A4 = 408.0 + 0.5 i Hz (440.0 default; setBfree `tuning`) |
-| 58 | ATK_MODEL | 4, 0 | the key click's attack envelope: 0 CLICK (a burst of noise), 1 COSINE, 2 LINEAR, 3 SHELF (`env.attack.model`) |
+| 58 | ATK_MODEL | 4, 0 | the key click's attack envelope: 0 CLICK (a burst of noise), 1 COSINE, 2 LINEAR, 3 SHELF (`env.attack.model`) | **0.18.7**: not read any more: the attack and the release are the CLICK model, the burst lengths are fixed (5 .. 25 of 40). The bytes are kept, zero.
 | 59 | ATK_LEVEL | 41, 20 | the attack click level, i / 20 (`env.click.level`; **0.9.5**: was i / 40, so a stored byte now means twice the strength: the default step 20 is 1.0, setBfree's default is 0.5; the top is 2.0, four times setBfree's) | **0.18.5**: at step 0 (0 %) the CLICK model is no click any more: the smooth cosine ramp is used instead (the burst at 0 gated the note: a step at its start and end). **0.18.6**: the HOME CLICK knob sets both levels together (index 0 .. 40, the same index for each): the knob stores nothing of its own.
 | 60, 61 | ATK_MIN, ATK_MAX | 41, 5 / 41, 25 | the click burst's length, i x 16 / 5 samples, min and max (`env.click.minLength`, `maxLength`); shorter is a brighter click |
-| 62 | REL_MODEL | 4, 0 | the release envelope, as 58. **0.9.6**: the default is CLICK (step 0; was LINEAR, step 2, setBfree's own). A patch from 0.9.4 with the byte at 0 changes its release: it is now the click one, so the release level (63) is heard |
+| 62 | REL_MODEL | 4, 0 | the release envelope, as 58. **0.9.6**: the default is CLICK (step 0; was LINEAR, step 2, setBfree's own). A patch from 0.9.4 with the byte at 0 changes its release: it is now the click one, so the release level (63) is heard | **0.18.7**: not read any more: the attack and the release are the CLICK model, the burst lengths are fixed (5 .. 25 of 40). The bytes are kept, zero.
 | 63 | REL_LEVEL | 41, 20 | the release click level, i / 40 (`env.release.click.level`); it acts with the CLICK release model (the default since 0.9.5). **0.9.5**: the default step moved from 10 to 20 (0.5, setBfree's is 0.25) so the zero byte is the new default; a byte stored by 0.9.4 keeps its step but the step is 10 higher | **0.18.5**: at step 0 (0 %) the CLICK model is no click any more: the smooth cosine ramp is used instead (the burst at 0 gated the note: a step at its start and end). **0.18.6**: the HOME CLICK knob sets both levels together (index 0 .. 40, the same index for each): the knob stores nothing of its own.
 | 28, 85 | (reserved) | — | **0.15.0**: the old crosstalk switch (28) and RELEASE GAIN (85) are not read; the firmware reads them as 0 and writes 0. (84 is the crosstalk switch since 0.17.0, below) |
 | 84 | (retired) | not read since 0.18.3 | **0.17.0 .. 0.18.2**: the crosstalk on / off. From 0.18.3 LEAKAGE (byte 85) does it (0 off). Before 0.17.0 this byte was the ATTACK GAIN (0.9.6 .. 0.14.x) |
@@ -1088,9 +1088,9 @@ longer, and the shorter 0.9.3 one is still accepted.
 | 70, 71 | PC_FAST, PC_SLOW | 100, 9 / 100, 39 | the percussion decay times (60 dB), 0.1 (i + 1) s (`perc.fastdecay`, `perc.slowdecay`) |
 | 72, 73 | PC_NORM, PC_SOFT | 13, 0 / 13, 6 | the percussion's normal and soft levels, -i dB below the gain (`perc.normalvol`, `perc.softvol`) |
 | 74 | PC_GAIN | 45, 22 | the percussion gain, i / 2 (`perc.gain`, default 11.0) |
-| 75, 76 | PC_BUSA, PC_BUSB | 9, 3 / 9, 4 | the drawbar bus the second and the third harmonic take (`perc.bus.a`, `perc.bus.b`), 0 = 16' .. 8 = 1' |
+| 75, 76 | PC_BUSA, PC_BUSB | 9, 3 / 9, 4 | the drawbar bus the second and the third harmonic take (`perc.bus.a`, `perc.bus.b`), 0 = 16' .. 8 = 1'. **0.18.7**: PERC BUS A and PERC BUS B are retired: not read, the buses are setBfree's 3 (4') and 4 (2 2/3'). The bytes are kept, and a patch's values there do nothing |
 | 77 | PC_TRIG | 10, 9 | the drawbar muted while the percussion is on: step 0 none, i > 0 the drawbar i - 1 (default the 1', `perc.trigger`) |
-| 78 | SC_HZ | 73, 13 | the scanner's rate, 4 + i / 4 Hz (`scanner.hz`, default 7.25) |
+| 78 | SC_HZ | 73, 13 | the vibrato rate (the scanner's rate, shown as VIBRATO RATE since 0.18.7), 4 + i / 4 Hz (`scanner.hz`, default 7.25) |
 | 79, 80, 81 | SC_V1, SC_V2, SC_V3 | 25, 6 / 25, 12 / 25, 18 | the vibrato / chorus depths, i / 2 samples (`scanner.modulation.v1..v3`) |
 | 82 | SPLIT | 2, 0 | **0.9.5**: the keyboard split, 0 off, 1 on: with it on, a note of the UPPER MIDI channel below the split point plays the lower manual and the pedals (the pedals' 32 keys, MIDI 24..55) and not the upper manual |
 | 83 | SPLIT_PT | 61, 19 | **0.9.5**: the split point, the lowest note of the upper manual, MIDI 36 + i (default step 19: G3, 55); the firmware ignores it while 82 is 0 |
