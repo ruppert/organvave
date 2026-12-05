@@ -444,7 +444,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(); });
 /* ---- the pictures ---- */
 const IMG = {
   fm1: "img/fm1.webp", smk37: "img/smk37.webp", splash: "img/splash.webp", organ: "img/organ.webp",
-  home: "img/screen_home.png", drawbars: "img/screen_drawbars.png", perc: "img/screen_perc_vib.png", rotary: "img/screen_rotary.png",
+  home: "img/screen_home.png", perc: "img/screen_perc_vib.png", rotary: "img/screen_rotary.png",
   drive: "img/screen_drive.png", reverb: "img/screen_reverb.png", delay: "img/screen_delay.png", eq: "img/screen_eq.png",
   pedal: "img/screen_lower_pedal.png",
 };
@@ -453,7 +453,6 @@ const IMG = {
 const VIEWS = {
   en: [
     { tab: "HOME", t: "Home", d: "The home page: the preset's number and name, the upper drawbars and the tabs at a glance.", l: ["The preset's number and name", "The upper drawbars and their registration", "The percussion and vibrato tabs"], i: "home" },
-    { tab: "DRAWBARS", t: "Drawbars", d: "The nine upper drawbars, as on the console: the 16' is the first and the 1' the last.", l: ["Nine drawbars, 0 to 8", "KNOB 1 to 4 pull the four marked bars", "SELECT moves the four along"], i: "drawbars" },
     { tab: "PERC / VIB", t: "Percussion and vibrato", d: "The percussion switches and the vibrato selector, drawn after the console's panel.", l: ["On or off, with its volume and decay", "Harmonic: the 2 2/3' third", "Vibrato: off, VIB 1-3 or CHO 1-3"], i: "perc" },
     { tab: "ROTARY", t: "Rotary", d: "The rotary speaker: the model, the horn and the speeds of horn and drum.", l: ["The model and the horn's voicing", "Slow or fast, each with its ramp", "The horn and drum speeds in RPM"], i: "rotary" },
     { tab: "DRIVE", t: "Drive", d: "The drive: its type, the gain, the tone and the output.", l: ["The drive's type, from tube to hard clip", "Gain, then treble, middle and bass", "The output level in dB"], i: "drive" },
@@ -464,7 +463,6 @@ const VIEWS = {
   ],
   pt: [
     { tab: "INÍCIO", t: "Início", d: "A página inicial: o número e o nome do preset, os drawbars superiores e as abas num relance.", l: ["O número e o nome do preset", "Os drawbars superiores e a sua registração", "As abas de percussão e vibrato"], i: "home" },
-    { tab: "DRAWBARS", t: "Drawbars", d: "Os nove drawbars superiores, como no console: o 16' é o primeiro e o 1' é o último.", l: ["Nove drawbars, de 0 a 8", "KNOB 1 a 4 puxam as quatro barras marcadas", "SELECT move as quatro"], i: "drawbars" },
     { tab: "PERC / VIB", t: "Percussão e vibrato", d: "Os interruptores de percussão e o seletor de vibrato, desenhados conforme o painel do console.", l: ["Ligada ou desligada, com volume e decay", "Harmônico: o terço de 2 2/3'", "Vibrato: desligado, VIB 1-3 ou CHO 1-3"], i: "perc" },
     { tab: "ROTATIVO", t: "Rotativo", d: "O alto-falante rotativo: o modelo, a corneta e as velocidades da corneta e do bumbo.", l: ["O modelo e a voz da corneta", "Lenta ou rápida, cada uma com a sua rampa", "As velocidades da corneta e do bumbo em RPM"], i: "rotary" },
     { tab: "DRIVE", t: "Drive", d: "O drive: o tipo, o ganho, o tom e a saída.", l: ["O tipo de drive, do tubo ao hard clip", "Ganho, depois agudos, médios e graves", "O nível de saída em dB"], i: "drive" },
@@ -530,7 +528,7 @@ function renderSite() {
   $("fm-body").src = IMG.fm1;
   $("smk-body").src = IMG.smk37;
   mm2.src = mm.src;
-  const ROT = ["splash", "drawbars", "perc", "rotary", "drive", "reverb", "delay", "eq", "pedal"];
+  const ROT = ["splash", "perc", "rotary", "drive", "reverb", "delay", "eq", "pedal"];
   const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (rm) document.body.classList.add("rm");
   A.src = IMG.splash; A.style.opacity = 1; B.style.opacity = 0;
