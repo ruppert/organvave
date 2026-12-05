@@ -809,7 +809,7 @@ function applyInstaller() {
   if (detKey) showDetected(detKey.label, detKey.ota, detKey.pk);
 }
 $("tipx").addEventListener("click", () => { $("tip").hidden = true; });
-applyInstaller();
+setLang(lang);   /* on load too: the screens, the presets and the pops are built by renderSite (0.18.7: the first load showed none) */
 /* the packages: the FM-1's and the SMK-37's (Pro, Elite, MKE-P37), each for exactly one model (fm1ota.js sameModel) */
 const PKGS = meta.pkgs;                       /* [{product, label, file, version, pkg}] */
 const modelOf = (product) => product.split("_")[0];
