@@ -205,6 +205,31 @@ await P.readPatch();
 await wait(120);
 ok(status().startsWith("Read failed") && status().includes("refused"), `read: a bad index is refused by the device ("${status()}")`);
 
+// ---- 5: a control moved on the page reaches the instrument at once, with no Send press (0.18.8)
+// (the tuning is 0 .. 2: the firmware keeps only those)
+{
+  const t0 = P.patch[P.OP_TEMP], perc0 = byId("perc").checked;
+  byId("temp").value = "0";
+  byId("temp").onchange();
+  await wait(200);
+  const live1 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+  ok(live1[P.OP_TEMP] === 0, "live: a tuning change reaches the instrument without Send");
+  byId("perc").checked = !perc0;
+  byId("perc").onchange();
+  await wait(200);
+  const live2 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+  ok(live2[P.OP_PERC] === (perc0 ? 0 : 1), "live: a switch reaches the instrument without Send");
+  for (const v of ["2", "0", "1"]) { byId("temp").value = v; byId("temp").onchange(); }
+  await wait(400);
+  const live3 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+  ok(live3[P.OP_TEMP] === 1, "live: quick changes end with the last value (the sends never overlap)");
+  byId("temp").value = String(t0);
+  byId("temp").onchange();
+  byId("perc").checked = perc0;
+  byId("perc").onchange();
+  await wait(300);
+}
+
 bridge.stdin.end();
 console.log(failed ? `${failed} FAILED` : "all ok");
 process.exit(failed ? 1 : 0);

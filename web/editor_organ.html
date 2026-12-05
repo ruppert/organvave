@@ -66,8 +66,8 @@
       <button id="read" disabled>Read</button>
       <button id="send" class="go" disabled>Send to instrument</button>
     </div>
-    <p class="note">Reading a factory patch copies it here; "Send to instrument" writes the drawbars and tuning into the
-      instrument's live patch. It does not save anything to flash: a user preset keeps its patch when you store it on the device.</p>
+    <p class="note">Reading a factory patch copies it here. Each change is sent to the instrument's live patch as you make it, so the
+      sound follows the control; "Send to instrument" sends the whole patch again. Nothing is saved to flash: a user preset keeps its patch when you store it on the device.</p>
 
     <div class="set"><h3>Upper manual</h3><div class="bars" id="upper"></div></div>
     <div class="set"><h3>Lower manual (stored; sounds with 0.4.0)</h3><div class="bars" id="lower"></div></div>
@@ -384,7 +384,7 @@ function buildBars() {
       const inp = document.createElement("input");
       inp.type = "range"; inp.min = 0; inp.max = 8; inp.step = 1; inp.dataset.index = base + k;
       inp.setAttribute("aria-label", id + " " + f);
-      inp.oninput = () => { if (!patch) return; patch[base + k] = Number(inp.value); out.textContent = inp.value; };
+      inp.oninput = () => { if (!patch) return; patch[base + k] = Number(inp.value); out.textContent = inp.value; live(); };
       w.append(out, inp, f);
       host.appendChild(w);
       w._out = out; w._inp = inp;
@@ -405,7 +405,7 @@ function buildAdv() {
       inp.type = "range"; inp.min = 0; inp.max = n - 1; inp.step = 1; inp.value = d;
       inp.setAttribute("aria-label", label);
       const c = { op, n, d, fmt, inp, out };
-      inp.oninput = () => { if (!patch) return; patch[op] = (Number(inp.value) - d + n) % n; out.textContent = fmt(Number(inp.value)); };
+      inp.oninput = () => { if (!patch) return; patch[op] = (Number(inp.value) - d + n) % n; out.textContent = fmt(Number(inp.value)); live(); };
       w.append(label + " ", inp, out);
       box.appendChild(w);
       ADVC.push(c);
@@ -506,8 +506,8 @@ function fromControls() {
 }
 
 // ORG_PUT: target 0, offset, count, count bytes (count <= 48). Two writes for the used bytes; reply: target, offset, rc
-async function sendPatch() {
-  if (busy || !dev || !patch) return;
+async function sendPatch(quiet = false) {
+  if (busy || !dev || !patch) return false;
   busy = true; setEnabled(true);
   try {
     fromControls();
@@ -523,9 +523,20 @@ async function sendPatch() {
       const m = await request(CMD.ORG_PUT, [0, OP_ROT_MICD, 3, ...patch.slice(OP_ROT_MICD, OP_ROT_DDEC + 1)]);   // 0.13.0: the mic distance and the decelerations (93..95)
       if (m[2] !== 0) throw new Error(RC[m[2]] || "rc " + m[2]);
     }
-    say("Sent. The instrument plays this patch now; it is not saved to flash.", "ok");
-  } catch (err) { say("Send failed: " + err.message, "bad"); }
+    if (!quiet) say("Sent. The instrument plays this patch now; it is not saved to flash.", "ok");
+    return true;
+  } catch (err) { say("Send failed: " + err.message, "bad"); return false; }
   finally { busy = false; setEnabled(!!dev); }
+}
+
+// 0.18.8: a change goes to the instrument at once, so the sound follows the control (the Send button stays for the whole patch).
+// One send at a time: a change made while one runs is sent when it ends, with the latest values.
+let liveQueued = false;
+async function live() {
+  if (!dev || !patch) return;
+  if (busy) { liveQueued = true; return; }
+  await sendPatch(true);
+  if (liveQueued) { liveQueued = false; live(); }
 }
 
 buildBars();
@@ -535,9 +546,9 @@ $("connect").onclick = connect;
 $("read").onclick = readPatch;
 $("send").onclick = sendPatch;
 $("source").onchange = readPatch;
-$("temp").onchange = () => { fromControls(); };
-for (const id of ["perc", "psoft", "pfast", "psel", "vib", "vibUp", "vibLo", "rot", "rmodel", "rspeed", "rhorn", "rmic", "rmicd", "dtype", "eqfreq"]) $(id).onchange = () => { fromControls(); };
-for (const id of ["rbal", "dgain", "dtreb", "dmid", "dbass", "dout", "rhs", "rhf", "rds", "rdf", "rhr", "rhd", "rdr", "rdd", "eqlow", "eqmid", "eqhigh"]) $(id).oninput = () => { fromControls(); };
+$("temp").onchange = () => { fromControls(); live(); };
+for (const id of ["perc", "psoft", "pfast", "psel", "vib", "vibUp", "vibLo", "rot", "rmodel", "rspeed", "rhorn", "rmic", "rmicd", "dtype", "eqfreq"]) $(id).onchange = () => { fromControls(); live(); };
+for (const id of ["rbal", "dgain", "dtreb", "dmid", "dbass", "dout", "rhs", "rhf", "rds", "rdf", "rhr", "rhd", "rdr", "rdd", "eqlow", "eqmid", "eqhigh"]) $(id).oninput = () => { fromControls(); live(); };
 if (!navigator.requestMIDIAccess) say("This browser has no Web MIDI. Use Chrome or Edge.", "bad");
 </script>
 </body>
