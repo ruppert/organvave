@@ -8,9 +8,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="OrganVave: a tonewheel-organ firmware for the M-VAVE FM-1 and SMK-37. Nine drawbars, percussion, vibrato and chorus, a rotary speaker, drive and EQ. Install it from the browser, with Chrome or Edge.">
-<!-- Counting is off until the GoatCounter script is set here (with your code): visits (page views) and the installs that finished,
-     as the events install/<model>. Example, with your own code in place of SEU-CODIGO:
-     <script data-goatcounter="https://SEU-CODIGO.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script> -->
+<!-- Google Tag Manager (GTM-M8GJHQDV): the page views go to the container's tags (GA4). The installs that finished are pushed to
+     the dataLayer as the event install_done (see countInstall in the installer). -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M8GJHQDV"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
 <title>OrganVave — a tonewheel organ for the M-VAVE FM-1 and SMK-37</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -880,12 +885,12 @@ function showDetected(label, ota, pk) {
   box.append(t("det"), b, (ota ? t("det_ota") : "") + (pk ? t("det_fw") + "v" + pk.version : ""));
   box.hidden = false;
 }
-/* the installs that finished (0.18.22): one GoatCounter event per install, the model in its path; a no-op until the counter's script is in the page */
+/* the installs that finished (0.18.22): one install_done event per install in the dataLayer (Google Tag Manager, GTM-M8GJHQDV) */
 let installModel = "", installCounted = false;
 const countInstall = () => {
   if (installCounted || !installModel) return;
   installCounted = true;
-  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: "install/" + installModel, title: "install " + installModel, event: true }); } catch (_) { /* (no counter) */ }
+  try { window.dataLayer = window.dataLayer || []; window.dataLayer.push({ event: "install_done", install_model: installModel }); } catch (_) { /* (no tag manager) */ }
 };
 async function runInstall(portName, chosen) {
   if (writing) return;

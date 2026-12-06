@@ -11,7 +11,8 @@ let failed = 0;
 const ok = (cond, what) => { console.log(`${what.padEnd(70)} ${cond ? "ok" : "FAIL"}`); if (!cond) failed++; };
 
 ok(!/\/\*(LIB|META|VERSION)\*\//.test(html) && !html.includes("/*META*/{}"), "every marker is filled");
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+/* the page's analytics snippet (the tag manager's dataLayer stub, GTM-M8GJHQDV) is not the installer's: it is left out here */
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => !s.includes("function gtag(){dataLayer.push(arguments);}"));
 ok(scripts.length === 2, "two scripts: the installer library, the page");
 for (const [i, s] of scripts.entries()) {
   let compiles = true;
