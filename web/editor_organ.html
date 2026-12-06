@@ -28,7 +28,9 @@
   .status.bad { color: var(--warn); } .status.ok { color: var(--ok); }
   .bars { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
   .bar { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--dim); }
-  .bar input { writing-mode: vertical-lr; direction: rtl; width: 26px; height: 150px; accent-color: var(--orange); margin: 4px 0; }
+  /* a drawbar: 0 at the top, 8 at the bottom; the volume grows downward (the input is turned 180 degrees) */
+  .bar input { writing-mode: vertical-lr; direction: rtl; transform: rotate(180deg); width: 26px; height: 150px; accent-color: var(--orange); margin: 4px 0; }
+  #pedal { grid-template-columns: repeat(2, 1fr); max-width: 200px; }   /* the pedal has two drawbars: 16' and 8' */
   .bar output { color: var(--cream); font-weight: 700; }
   .set h4, #advgroups h4 { font-size: 12px; margin: 14px 0 2px; color: var(--chrome); font-weight: 600; }
   .set { margin-top: 14px; } .set h3 { font-size: 13px; margin: 0 0 4px; color: var(--chrome); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
@@ -71,7 +73,7 @@
 
     <div class="set"><h3>Upper manual</h3><div class="bars" id="upper"></div></div>
     <div class="set"><h3>Lower manual (stored; sounds with 0.4.0)</h3><div class="bars" id="lower"></div></div>
-    <div class="set"><h3>Pedals (stored; sounds with 0.4.0)</h3><div class="bars" id="pedal"></div></div>
+    <div class="set"><h3>Pedals: 16′ and 8′ (stored; sounds with 0.4.0)</h3><div class="bars" id="pedal"></div></div>
 
     <div class="set row">
       <label>Tuning
@@ -373,12 +375,14 @@ async function readPatch() {
   finally { busy = false; setEnabled(!!dev); }
 }
 
-// the sliders: the nine drawbars of each manual, 0 out .. 8 full, then the tuning
+// the sliders: the nine drawbars of each manual, the pedal's two (16' and 8', FOOT 0 and 2), 0 out .. 8 full
 function buildBars() {
-  for (const [id, base] of [["upper", 0], ["lower", OP_LB], ["pedal", OP_PB]]) {
+  const all = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  for (const [id, base, ks] of [["upper", 0, all], ["lower", OP_LB, all], ["pedal", OP_PB, [0, 2]]]) {
     const host = $(id);
     host.innerHTML = "";
-    FOOT.forEach((f, k) => {
+    for (const k of ks) {
+      const f = FOOT[k];
       const w = document.createElement("label"); w.className = "bar";
       const out = document.createElement("output");
       const inp = document.createElement("input");
@@ -388,7 +392,7 @@ function buildBars() {
       w.append(out, inp, f);
       host.appendChild(w);
       w._out = out; w._inp = inp;
-    });
+    }
   }
 }
 
