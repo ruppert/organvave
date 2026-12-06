@@ -584,11 +584,13 @@ static void oa_factory_reset(void)
     apply_preset_to(TSEL, 0);
     oa_flash(rc == 0 ? "RESET DONE" : "RESET ERROR");
 }
-/* the bytes the MIDI CC list does not show: unused (OP_DRV_FAT), reserved (28), or retired (their byte is kept, nothing reads it) */
+/* the bytes the MIDI CC list does not show: unused (OP_DRV_FAT), reserved (28), retired (their byte is kept, nothing reads it),
+ * and the pedal's drawbars other than 16' and 8' (OP_PB 0 and 2: the only two the organ plays, 0.18.11) */
 static uint8_t oa_cc_skip(uint32_t n)
 {
     return n == OP_DRV_FAT || n == OP_TEMP || n == 28u || n == OP_ATK_MODEL || n == OP_ATK_MIN || n == OP_ATK_MAX ||
-           n == OP_REL_MODEL || (n >= OP_XT_COMP && n <= OP_XT_MIN) || n == OP_PC_BUSA || n == OP_PC_BUSB;
+           n == OP_REL_MODEL || (n >= OP_XT_COMP && n <= OP_XT_MIN) || n == OP_PC_BUSA || n == OP_PC_BUSB ||
+           n == OP_PB + 1u || (n >= OP_PB + 3u && n <= OP_PB + 8u);
 }
 /* the next control of the MIDI CC list (the bytes oa_cc_skip names are not controls) */
 static int32_t oa_cc_nb(uint32_t at, int32_t s)        /* the control after (s > 0) or before at, or -1 at the end of the list */
@@ -2210,7 +2212,7 @@ static void oa_cc_poll(void)
                 continue;
             }
             for (c = 0; c < OA_NCTL; c++)
-                if (oa_ccmap[c] == cc)
+                if (oa_ccmap[c] == cc && !oa_cc_skip(c))      /* a CC stored on a pedal bar the list does not show does nothing */
                     oa_ctl_cc(c, v);
         }
     }

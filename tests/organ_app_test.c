@@ -1129,6 +1129,8 @@ int main(int argc, char **argv)
         bad += check("MIDI CC: the tuning is named TUNING", !strcmp(nm, "TUNING"));
         bad += check("MIDI CC: the retired and reserved bytes are skipped, the tuning is not", oa_cc_skip(OP_XT_COMP) && oa_cc_skip(OP_PC_BUSB) && oa_cc_skip(28) && oa_cc_skip(OP_TEMP) && !oa_cc_skip(OP_TUNING));
         bad += check("MIDI CC: the list goes 26 -> 29 and 57 -> 59", oa_cc_nb(26, 1) == 29 && oa_cc_nb(57, 1) == 59 && oa_cc_nb(59, -1) == 57);
+        bad += check("MIDI CC: the pedal shows its 16' and 8' only (18, 20), not its other seven", oa_cc_nb(18, 1) == 20 && oa_cc_nb(20, 1) == 29 && oa_cc_nb(20, -1) == 18 &&
+                     oa_cc_skip(OP_PB + 1) && oa_cc_skip(OP_PB + 3) && oa_cc_skip(OP_PB + 8) && !oa_cc_skip(OP_PB + 2));
     }
     return bad != 0;
 }
