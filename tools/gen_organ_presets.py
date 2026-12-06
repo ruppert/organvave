@@ -139,7 +139,7 @@ def main():
         db = 20 * math.log10(ref / chord_rms(contrib, bars(up), True))
         lv = max(1, min(127, 112 + int(round(2 * db)) + PEAK_TRIM.get(name if idx < len(BANK) else BANK[0][0], 0)))   # the copies: 001's trim
         levels.append((name, db, lv))
-        rt, rs = fx.get("rvb", ("hall", 90))
+        rt, rs = fx.get("rvb", ("room", 20))   # 0.18.18: the presets 2 .. 64 are a short room unless named (the long ones: CATHEDRAL, CLOUD CHOIR, HALL WASH)
         assert rt in RTYPES and 0 <= rs <= 100
         rvb.append((RTYPES[rt], int(round(rs * 127 / 100.0))))
         L.append("    {%s},   /* %s */" % (", ".join(str(x) for x in p), name))
