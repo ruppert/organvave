@@ -33,11 +33,13 @@ OP_SC_HZ, OP_SC_V1, OP_SC_V2, OP_SC_V3 = 78, 79, 80, 81
 SC_HZ_BYTE, SC_V_BYTES = 72, (6, 6, 6)
 DEFAULT_LOWER = "808000000"
 DEFAULT_PEDAL = "808000000"
+NEW_FROM = 17                                          # 0.18.17: the bank's entries from index 17 (preset 18) on: their own LOWER and PEDAL
 N_FACTORY = 64                                         # 0.11.1 (owner): 64 presets; the new ones are copies of 001
 OP_DRV, OP_DRV_GAIN = 40, 41
 OP_DRV_TYPE, OP_DRV_TONE, OP_DRV_OUT = 48, 49, 50     # 0.9.2: the type, the tone and the output (9 steps, "zero is the default")
 OP_DRV_TREB = 90                                    # 0.9.44: the tone stack's TREBLE (MIDDLE 91, BASS 92), -5 .. +5, 0 flat (11 steps)
 OP_PERC, OP_PERC_SOFT, OP_PERC_FAST, OP_PERC_SEL = 29, 30, 31, 32   # the percussion (0.2.0)
+OP_SPLIT, OP_SPLIT_PT = 82, 83                        # the keyboard split (0 off, 1 on) and its point: the note - 36 (MIDI 36 .. 96)
 RTYPES = {"room": 0, "hall": 1, "plate": 2, "spring": 3, "cloud": 4}   # params.c N_RTYPE
 TEMPS = {"gear60": 0, "gear50": 1, "equal": 2}
 # 0.11.0: the complete crosstalk (setBfree's) raises a few chords' peaks: REED's registration put one sample over 30000 (the
@@ -79,6 +81,11 @@ def effects(p, fx):
         p[OP_PERC_SEL] = 1 if harm == "third" else 0
         p[OP_PERC_SOFT] = 1 if soft == "soft" else 0
         p[OP_PERC_FAST] = 1 if decay == "fast" else 0
+    if "split" in fx:                                     # 0.18.17: the split point's note (36 .. 96); the lower manual and the pedals play below it
+        note = fx["split"]
+        assert 36 <= note <= 96
+        p[OP_SPLIT] = 1
+        p[OP_SPLIT_PT] = note - 36
 
 
 def bars(s):
@@ -122,8 +129,9 @@ def main():
         assert len(name) <= 12 and name == name.upper(), name
         p = [0] * PSIZE
         p[OP_UB:OP_UB + 9] = bars(up)
-        p[OP_LB:OP_LB + 9] = bars(DEFAULT_LOWER)
-        p[OP_PB:OP_PB + 9] = bars(DEFAULT_PEDAL)
+        # 0.18.17: the presets 18 .. 64 (idx >= 17) have their own lower manual and pedal; 1 .. 17 keep the 0.11.1 defaults
+        p[OP_LB:OP_LB + 9] = bars(lo if idx >= NEW_FROM else DEFAULT_LOWER)
+        p[OP_PB:OP_PB + 9] = bars(pe if idx >= NEW_FROM else DEFAULT_PEDAL)
         p[OP_SC_HZ] = SC_HZ_BYTE
         p[OP_SC_V1], p[OP_SC_V2], p[OP_SC_V3] = SC_V_BYTES
         p[OP_TEMP] = TEMPS[tun]
@@ -145,8 +153,10 @@ def main():
     L.append("")
     L.append("/* the engine's presets: the name and the reverb send (FX(dist, chorus, delay, reverb)) */")
     L.append("static const preset_t ORG_PRESETS[ORG_NFACTORY] = {")
-    for (name, up, lo, pe, tun, xt, rev, *_) in entries:
-        L.append('    {"%s", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 64, 127, 10}, 0, 0, FX(0, 0, 0, %d)},' % (name, rev))
+    for e in entries:
+        name, rev = e[0], e[6]
+        dly = e[7].get("dly", 0) if len(e) > 7 else 0    # 0.18.17: the delay send (0 .. 127), the preset's own
+        L.append('    {"%s", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 64, 127, 10}, 0, 0, FX(0, 0, %d, %d)},' % (name, dly, rev))
     L.append("};")
     L.append("")
     L.append("#endif")
