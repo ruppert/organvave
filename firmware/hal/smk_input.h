@@ -378,7 +378,7 @@ static void smk__buttons(void)
     }
 }
 
-static void smk__encoders(void)                    /* stock decoder: 3-state window, 4 counts a cycle */
+static void smk__encoders(void)                    /* 3-state window, 4 counts a cycle; no 2-frame hold (#126, as the FM-1's) */
 {
     uint32_t e;
     for (e = 0; e < FM1_NENC; e++) {
@@ -388,10 +388,9 @@ static void smk__encoders(void)                    /* stock decoder: 3-state win
             fm1_in.enc_hist[e] = (uint8_t)(cur * 0x15u);
             continue;
         }
-        if (cur != fm1_in.enc_last[e]) {            /* must hold for two frames */
-            fm1_in.enc_last[e] = (uint8_t)cur;
-            continue;
-        }
+        /* (0.18.8: the stock 2-frame hold is gone. A 1.6 ms frame dropped every state that lasted one frame, so a fast turn
+         * counted a fraction of its detents; the FM-1 counts every frame's state since #126) */
+        fm1_in.enc_last[e] = (uint8_t)cur;
         if (cur == (fm1_in.enc_hist[e] & 3u))
             continue;
         h = ((uint32_t)fm1_in.enc_hist[e] << 2 | cur) & 0x3Fu;
