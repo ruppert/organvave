@@ -123,6 +123,7 @@ static volatile struct {
     uint8_t ks_last[FM1_NKEY], ks_stab[FM1_NKEY], ks_rel[FM1_NKEY];
     uint32_t ks_t1[FM1_NKEY];    /* fm1_ticks() when contact 1 closed */
     uint8_t enc_last[FM1_NENC], enc_hist[FM1_NENC];
+    int8_t enc_mom[FM1_NENC];    /* 0.18.13: the last direction of a count (+1 / -1), for a frame that skipped a state */
     int16_t enc_cnt[FM1_NENC];   /* transitions, + = B leads */
     int16_t enc_steps[FM1_NENC];
     uint16_t pad_raw[SMK_NPAD], pad_base[SMK_NPAD], pad_peak[SMK_NPAD];
@@ -378,27 +379,39 @@ static void smk__buttons(void)
     }
 }
 
-static void smk__encoders(void)                    /* 3-state window, 4 counts a cycle; no 2-frame hold (#126, as the FM-1's) */
+/* Position decoder (0.18.13). The state (A | B << 1) walks the Gray cycle 00, 01, 11, 10: one change a frame is one
+ * transition (its direction is the position's step). The matrix is read once a frame (1.6 ms), so a fast turn can change
+ * two bits in one frame: a state was skipped, the cycle is 2 steps, and the frame's direction is the last one counted.
+ * The old 3-state window dropped those frames (0.18.8 .. 0.18.12 lost a fast turn's detents). cnt: + = B leads */
+static void smk__encoders(void)
 {
+    static const uint8_t POS[4] = {0, 1, 3, 2};   /* the cycle's position of each state */
     uint32_t e;
     for (e = 0; e < FM1_NENC; e++) {
-        uint32_t cur = smk__closed(SMK_ENCC[e][0]) | smk__closed(SMK_ENCC[e][1]) << 1, h;
+        uint32_t cur = smk__closed(SMK_ENCC[e][0]) | smk__closed(SMK_ENCC[e][1]) << 1, d;
+        int32_t dc;
         if (fm1_in.enc_last[e] == 0xFF) {           /* first frame */
             fm1_in.enc_last[e] = (uint8_t)cur;
-            fm1_in.enc_hist[e] = (uint8_t)(cur * 0x15u);
+            fm1_in.enc_hist[e] = (uint8_t)cur;
+            fm1_in.enc_mom[e] = 0;
             continue;
         }
-        /* (0.18.8: the stock 2-frame hold is gone. A 1.6 ms frame dropped every state that lasted one frame, so a fast turn
-         * counted a fraction of its detents; the FM-1 counts every frame's state since #126) */
-        fm1_in.enc_last[e] = (uint8_t)cur;
-        if (cur == (fm1_in.enc_hist[e] & 3u))
+        if (cur == fm1_in.enc_last[e])
             continue;
-        h = ((uint32_t)fm1_in.enc_hist[e] << 2 | cur) & 0x3Fu;
-        fm1_in.enc_hist[e] = (uint8_t)h;
-        if (h == 0x07u || h == 0x1Eu || h == 0x21u || h == 0x38u)
-            fm1_in.enc_cnt[e]--;                     /* A leads */
-        else if (h == 0x0Bu || h == 0x12u || h == 0x2Du || h == 0x34u)
-            fm1_in.enc_cnt[e]++;                     /* B leads */
+        d = ((uint32_t)POS[cur] + 4u - POS[fm1_in.enc_last[e] & 3u]) & 3u;
+        fm1_in.enc_last[e] = (uint8_t)cur;
+        fm1_in.enc_hist[e] = (uint8_t)cur;
+        if (d == 1u)
+            dc = -1;                                 /* one step on: A leads (cnt--) */
+        else if (d == 3u)
+            dc = 1;                                  /* one step back: B leads (cnt++) */
+        else if (fm1_in.enc_mom[e] != 0)
+            dc = 2 * (int32_t)fm1_in.enc_mom[e];     /* two steps (a state skipped): the last direction */
+        else
+            continue;                                /* the first move of a skipped pair: no direction yet */
+        if (d != 2u)
+            fm1_in.enc_mom[e] = (int8_t)(dc < 0 ? -1 : 1);
+        fm1_in.enc_cnt[e] = (int16_t)(fm1_in.enc_cnt[e] + dc);
         if (fm1_in.enc_cnt[e] >= SMK_ENC_DIV || fm1_in.enc_cnt[e] <= -SMK_ENC_DIV) {   /* one step a detent */
             int32_t s = fm1_in.enc_cnt[e] / SMK_ENC_DIV;
             fm1_in.enc_steps[e] = (int16_t)(fm1_in.enc_steps[e] + s);

@@ -4,6 +4,7 @@
  * state changes, each held for `hold` frames. Checked (0.18.8, #126 as the FM-1's):
  *   - a slow turn (4 frames a change) counts every detent, both ways;
  *   - a fast turn (1 frame a change, a detent in 6.4 ms, ~150 detents/s) counts every detent, both ways;
+ *   - a very fast turn (a frame skips a state: two changes at once) counts every detent, both ways (0.18.13);
  *   - a detent is one step. */
 #include <stdint.h>
 #include <stdio.h>
@@ -44,7 +45,7 @@ static void drive(uint32_t e, uint32_t st)
     set_contact(SMK_ENCC[e][1], (st >> 1) & 1u);
 }
 /* n detents, `hold` frames a change; dir +1 clockwise. Returns the steps the decoder counted. */
-static int32_t turn(uint32_t e, int32_t n, int32_t dir, uint32_t hold)
+static int32_t turn(uint32_t e, int32_t n, int32_t dir, uint32_t hold, uint32_t per)
 {
     static const uint32_t FWD[4] = {0, 1, 3, 2};
     uint32_t k, f, st = 0;
@@ -57,7 +58,7 @@ static int32_t turn(uint32_t e, int32_t n, int32_t dir, uint32_t hold)
         drive(e, 0u);
         smk__encoders();
     }
-    for (k = 0; k < 4u; k++) {                        /* a warm-up detent: the decoder needs two states of history */
+    for (k = 0; k < 4u; k++) {                        /* a warm-up detent, every state: the decoder learns the direction */
         st = FWD[(dir > 0 ? k + 1u : 4u - (k + 1u) % 4u) % 4u];
         for (f = 0; f < hold; f++) {
             drive(e, st);
@@ -68,6 +69,8 @@ static int32_t turn(uint32_t e, int32_t n, int32_t dir, uint32_t hold)
     for (k = 0; k < (uint32_t)n * 4u; k++) {
         uint32_t i = dir > 0 ? (k + 1u) % 4u : (4u - (k + 1u) % 4u) % 4u;
         st = FWD[i];
+        if (per > 1u && k % per != per - 1u)            /* per > 1: the frame skips these states (two bits change at once) */
+            continue;
         for (f = 0; f < hold; f++) {
             drive(e, st);
             smk__encoders();
@@ -90,16 +93,22 @@ int main(void)
         char what[96];
         int32_t cw, ccw;
         snprintf(what, sizeof what, "encoder %u, slow turn (4 frames a change): 12 detents, one way", (unsigned)e);
-        cw = turn(e, 12, 1, 4u);
+        cw = turn(e, 12, 1, 4u, 1u);
         check(what, labs(cw) == 12);
         snprintf(what, sizeof what, "encoder %u, slow turn: 12 detents, the other way (opposite sign)", (unsigned)e);
-        ccw = turn(e, 12, -1, 4u);
+        ccw = turn(e, 12, -1, 4u, 1u);
         check(what, labs(ccw) == 12 && (cw > 0) != (ccw > 0));
         snprintf(what, sizeof what, "encoder %u, fast turn (1 frame a change, ~150 detents/s): 20 detents, one way", (unsigned)e);
-        cw = turn(e, 20, 1, 1u);
+        cw = turn(e, 20, 1, 1u, 1u);
         check(what, labs(cw) == 20);
         snprintf(what, sizeof what, "encoder %u, fast turn: 20 detents, the other way", (unsigned)e);
-        ccw = turn(e, 20, -1, 1u);
+        ccw = turn(e, 20, -1, 1u, 1u);
+        check(what, labs(ccw) == 20 && (cw > 0) != (ccw > 0));
+        snprintf(what, sizeof what, "encoder %u, very fast turn (a frame skips a state: two changes at once): 20 detents, one way", (unsigned)e);
+        cw = turn(e, 20, 1, 1u, 2u);
+        check(what, labs(cw) == 20);
+        snprintf(what, sizeof what, "encoder %u, very fast turn: 20 detents, the other way", (unsigned)e);
+        ccw = turn(e, 20, -1, 1u, 2u);
         check(what, labs(ccw) == 20 && (cw > 0) != (ccw > 0));
     }
     printf("%s\n", fails ? "SMK ENCODERS FAILED" : "SMK ENCODERS PASSED");
