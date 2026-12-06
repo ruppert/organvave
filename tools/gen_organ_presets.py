@@ -129,9 +129,11 @@ def main():
         assert len(name) <= 12 and name == name.upper(), name
         p = [0] * PSIZE
         p[OP_UB:OP_UB + 9] = bars(up)
-        # 0.18.17: the presets 18 .. 64 (idx >= 17) have their own lower manual and pedal; 1 .. 17 keep the 0.11.1 defaults
-        p[OP_LB:OP_LB + 9] = bars(lo if idx >= NEW_FROM else DEFAULT_LOWER)
-        p[OP_PB:OP_PB + 9] = bars(pe if idx >= NEW_FROM else DEFAULT_PEDAL)
+        # 0.18.17: the presets 18 .. 64 (idx >= 17) have their own lower manual and pedal; 1 .. 17 keep the 0.11.1 defaults,
+        # unless the entry says "own": True (0.18.19: JON LORD, preset 3)
+        own = idx >= NEW_FROM or fx.get("own", False)
+        p[OP_LB:OP_LB + 9] = bars(lo if own else DEFAULT_LOWER)
+        p[OP_PB:OP_PB + 9] = bars(pe if own else DEFAULT_PEDAL)
         p[OP_SC_HZ] = SC_HZ_BYTE
         p[OP_SC_V1], p[OP_SC_V2], p[OP_SC_V3] = SC_V_BYTES
         p[OP_TEMP] = TEMPS[tun]

@@ -25,7 +25,7 @@ BANK = [
     ("JAZZ B3",      "888000000",   "000000000",   "000000000",   "gear60", True, 10,
                      {"rot": ("classic", "slow", "normal", 180, 0), "perc": ("third", "normal", "slow"), "rvb": ("room", 40)}),
     ("FULL ORGAN",   "88 8888 888", "00 8888 000", "80 8000 000", "gear60", True, 13, {"rot": ("classic", "slow", "normal", 180, 0), "rvb": ("room", 20)}),
-    ("JAZZ",         "88 8000 000", "00 8800 000", "60 4000 000", "gear60", True, 20, {"rot": ("classic2", "slow", "normal", 180, 0)}),
+    ("JON LORD",     "888800000", "848000000", "000000000", "gear60", True, 30, {"own": True, "rot": ("classic2", "slow", "normal", 180, 0), "rvb": ("room", 50), "drv": (4, "tube", 0, 0)}),
     ("GOSPEL",       "88 8800 000", "00 8880 000", "80 6000 000", "gear60", True, 20, {"rot": ("classic", "fast", "normal", 180, 0), "drv": (0, "tube", 0, 0)}),
     ("BALLAD",       "68 8600 000", "00 6600 000", "60 4000 000", "gear60", True, 20, {"rot": ("classic2", "slow", "normal", 120, 0)}),
     ("WHISTLE",      "80 0000 008", "00 8000 000", "60 4000 000", "gear60", True, 20),

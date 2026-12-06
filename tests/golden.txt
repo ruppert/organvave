@@ -2,7 +2,7 @@
 # Rewritten by GOLDEN_UPDATE=1 -- only for an intended change of the sound.
 preset/ORGAN/00_JAZZ_B3 6d9ca80e384a33df
 preset/ORGAN/01_FULL_ORGAN 76bff539f97b2ed2
-preset/ORGAN/02_JAZZ f2aa9e9de318ee72
+preset/ORGAN/02_JON_LORD cb999f263052c11a
 preset/ORGAN/03_GOSPEL 2f775e3fc621655b
 preset/ORGAN/04_BALLAD bcca5acf6286cd20
 preset/ORGAN/05_WHISTLE 8899adf609ef9e1c
