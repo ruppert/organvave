@@ -1071,6 +1071,8 @@ longer, and the shorter 0.9.3 one is still accepted.
 | byte | `OP_` | N, D | meaning of a step i |
 | --- | --- | --- | --- |
 | 57 | TUNING | 128, 64 | the wheels' tuning, A4 = 408.0 + 0.5 i Hz (440.0 default; setBfree `tuning`) |
+
+**0.18.8**: the MIDI CC list (GLOBAL > MIDI CC) skips the bytes nothing reads any more: 27 (the tuning, fixed since 0.9.7), 28 (reserved), 58, 60, 61, 62, 64 to 69, 75 and 76 (retired in 0.18.3 to 0.18.7). A CC on them did nothing. TUNING (57) is named in the list. The bytes stay in the patch.
 | 58 | ATK_MODEL | 4, 0 | the key click's attack envelope: 0 CLICK (a burst of noise), 1 COSINE, 2 LINEAR, 3 SHELF (`env.attack.model`) | **0.18.7**: not read any more: the attack and the release are the CLICK model, the burst lengths are fixed (5 .. 25 of 40). The bytes are kept, zero.
 | 59 | ATK_LEVEL | 41, 20 | the attack click level, i / 20 (`env.click.level`; **0.9.5**: was i / 40, so a stored byte now means twice the strength: the default step 20 is 1.0, setBfree's default is 0.5; the top is 2.0, four times setBfree's) | **0.18.5**: at step 0 (0 %) the CLICK model is no click any more: the smooth cosine ramp is used instead (the burst at 0 gated the note: a step at its start and end). **0.18.6**: the HOME CLICK knob sets both levels together (index 0 .. 40, the same index for each): the knob stores nothing of its own.
 | 60, 61 | ATK_MIN, ATK_MAX | 41, 5 / 41, 25 | the click burst's length, i x 16 / 5 samples, min and max (`env.click.minLength`, `maxLength`); shorter is a brighter click |

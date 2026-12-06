@@ -1113,5 +1113,22 @@ int main(int argc, char **argv)
     home_click(-1);
     bad += check("HOME CLICK knob: the minimum does not go below 0", home_click_idx() == 0u);
     reset();
+    /* 0.18.8: the MIDI CC list shows only live controls, each with a name; TUNING (57) is one of them */
+    {
+        uint32_t b, named = 1;
+        char nm[24];
+        for (b = 0; b < OA_NCTL; b++) {
+            if (oa_cc_skip(b))
+                continue;
+            oa_ctl_name(nm, b);
+            if (!strcmp(nm, "-"))
+                named = 0;
+        }
+        bad += check("MIDI CC: every live control has a name", named);
+        oa_ctl_name(nm, OP_TUNING);
+        bad += check("MIDI CC: the tuning is named TUNING", !strcmp(nm, "TUNING"));
+        bad += check("MIDI CC: the retired and reserved bytes are skipped, the tuning is not", oa_cc_skip(OP_XT_COMP) && oa_cc_skip(OP_PC_BUSB) && oa_cc_skip(28) && oa_cc_skip(OP_TEMP) && !oa_cc_skip(OP_TUNING));
+        bad += check("MIDI CC: the list goes 26 -> 29 and 57 -> 59", oa_cc_nb(26, 1) == 29 && oa_cc_nb(57, 1) == 59 && oa_cc_nb(59, -1) == 57);
+    }
     return bad != 0;
 }

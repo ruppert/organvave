@@ -584,7 +584,13 @@ static void oa_factory_reset(void)
     apply_preset_to(TSEL, 0);
     oa_flash(rc == 0 ? "RESET DONE" : "RESET ERROR");
 }
-/* the next control of the MIDI CC list (OP_DRV_FAT is not one) */
+/* the bytes the MIDI CC list does not show: unused (OP_DRV_FAT), reserved (28), or retired (their byte is kept, nothing reads it) */
+static uint8_t oa_cc_skip(uint32_t n)
+{
+    return n == OP_DRV_FAT || n == OP_TEMP || n == 28u || n == OP_ATK_MODEL || n == OP_ATK_MIN || n == OP_ATK_MAX ||
+           n == OP_REL_MODEL || (n >= OP_XT_COMP && n <= OP_XT_MIN) || n == OP_PC_BUSA || n == OP_PC_BUSB;
+}
+/* the next control of the MIDI CC list (the bytes oa_cc_skip names are not controls) */
 static int32_t oa_cc_nb(uint32_t at, int32_t s)        /* the control after (s > 0) or before at, or -1 at the end of the list */
 {
     int32_t n = (int32_t)at;
@@ -592,7 +598,7 @@ static int32_t oa_cc_nb(uint32_t at, int32_t s)        /* the control after (s >
         n += s > 0 ? 1 : -1;
         if (n < 0 || n >= (int32_t)OA_NCTL)
             return -1;
-    } while (n == OP_DRV_FAT);
+    } while (oa_cc_skip((uint32_t)n));
     return n;
 }
 static uint8_t oa_cc_step(uint32_t at, int32_t s)      /* (no wrap: at the end of the list it stays) */
@@ -1778,11 +1784,11 @@ static void scr_drawbars(void)
 }
 
 /* the control's name (a patch byte): the drawbars of the manuals, the pages' labels */
-static const char *const OA_CN[57] = {
+static const char *const OA_CN[58] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     "PERCUSSION", "PERC SOFT", "PERC DECAY", "PERC HARMONIC", "VIBRATO", "ROTARY", "ROTARY MODEL", "ROTARY SPEED", "HORN", "MIC ANGLE",
     "HORN LEVEL", "DRIVE", "DRIVE GAIN", 0, "EQ", "EQ LOW", "EQ MID", "EQ MID FREQ", "EQ HIGH", "DRIVE TYPE", "DRIVE TREBLE", "DRIVE OUTPUT",
-    "HORN SLOW", "HORN FAST", "DRUM SLOW", "DRUM FAST", "HORN RAMP", "DRUM RAMP",
+    "HORN SLOW", "HORN FAST", "DRUM SLOW", "DRUM FAST", "HORN RAMP", "DRUM RAMP", "TUNING",
 };
 static void oa_ctl_name(char *out, uint32_t b)
 {
@@ -1798,7 +1804,7 @@ static void oa_ctl_name(char *out, uint32_t b)
             str_cpy(out, OA_LB[8][r], 16);
             return;
         }
-    str_cpy(out, b < 57u && OA_CN[b] ? OA_CN[b] : "-", 16);
+    str_cpy(out, b < 58u && OA_CN[b] ? OA_CN[b] : "-", 16);
 }
 static void oa_cc_dialog(void)
 {
