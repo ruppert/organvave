@@ -68,7 +68,7 @@ int main(void)
     mreset();
     fm_rot_req = 0;
     q(0xB0, 1, 99, 1);
-    bad += check("CC1: the rotor speed request (99: FAST)", fm_rot_req == 3);
+    bad += check("CC1: the mod wheel is a CC of the map (value 99 queued; the Leslie's speed is midi_organ_test's)", fm_cc_rx[1] == 99 && (fm_cc_pend[0] & 2u) != 0);
     q(0xB3, 21, 33, 1);
     bad += check("another CC: noted for the CC map (the main loop applies it)",
                  fm_cc_rx[21] == 33 && (fm_cc_pend[21 >> 5] >> (21 & 31) & 1u));

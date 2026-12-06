@@ -164,8 +164,9 @@ static int org_midi_cc(uint32_t ch, uint32_t cc, uint32_t value)
         fm_dbar_pend[man] |= (uint16_t)(1u << (cc - 70u));
         return 1;
     }
-    if (cc == 1u) {
-        fm_rot_req = (uint8_t)(value / 43u == 0u ? 2u : value / 43u == 1u ? 1u : 3u);
+    if (cc == 1u) {                                   /* 0.18.21: the mod wheel is a CC of the MIDI CC map (ROTARY SPEED, the default) */
+        fm_cc_rx[1] = (uint8_t)value;
+        fm_cc_pend[0] |= 1u << 1;                     /* applied by the main loop (organ_app.c) */
         return 1;
     }
     if (cc == 64u) {

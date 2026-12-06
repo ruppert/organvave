@@ -33,6 +33,7 @@ static void smk_btn_leds(void);
 #define C_DIM    RGB565(0x8c, 0x82, 0x72)
 #define C_ORANGE RGB565(0xff, 0x6a, 0x13)
 #define C_AMBER  RGB565(0xff, 0xb3, 0x4a)
+#define C_SET    RGB565(0xe8, 0xdc, 0xc4)               /* 0.18.22: the configured vibrato position with the scanner off (cream, brighter than C_DIM) */
 #define C_RED    RGB565(0xd6, 0x38, 0x2b)
 #define C_CHR_HI RGB565(0xe6, 0xe2, 0xda)
 #define C_CHR    RGB565(0xa8, 0xa3, 0x9a)
@@ -494,10 +495,16 @@ static uint8_t oa_cfg_dirty;
 static uint8_t oa_ccmap[OA_NCTL];                         /* the CC (1..119) that sets each patch byte, 0 none */
 static const char *const OA_SRC[3] = {"USB", "MIDI", "ALL"};       /* fm_midi_src 0, 1, 3 */
 static uint8_t *oa_cfg_byte(uint32_t r, uint32_t i) { return &set_bytes[r % 16u][i % 32u]; }
+/* 0.18.21: the MIDI CC map's defaults: the mod wheel (CC 1) is the Leslie's speed; every other control has no CC */
+static void oa_cc_defaults(void)
+{
+    memset(oa_ccmap, 0, sizeof oa_ccmap);
+    oa_ccmap[OP_ROT_SPEED] = 1;
+}
 static void oa_cfg_load(void)
 {
     uint32_t i;
-    memset(oa_ccmap, 0, sizeof oa_ccmap);
+    oa_cc_defaults();
     if (*oa_cfg_byte(7, 0) == 0xA7u && *oa_cfg_byte(7, 1) == 0x4Fu) {
         uint32_t src = *oa_cfg_byte(7, 2), ch = *oa_cfg_byte(7, 3);
         fm_midi_src = (uint8_t)(src == 0u || src == 1u ? src : 3u);
@@ -508,7 +515,7 @@ static void oa_cfg_load(void)
             fm_ch_pd = (uint8_t)(pd > 16u ? 3u : pd);
             for (i = 0; i < OA_NCTL; i++) {
                 uint32_t cc = *oa_cfg_byte(8u + i / 32u, i);
-                oa_ccmap[i] = (uint8_t)(ml_free_cc(cc) ? cc : 0u);
+                oa_ccmap[i] = (uint8_t)((ml_free_cc(cc) || (i == OP_ROT_SPEED && cc == 1u)) ? cc : 0u);   /* 0.18.21: CC 1 for the Leslie */
             }
         }
     } else {
@@ -580,7 +587,7 @@ static void oa_factory_reset(void)
     int rc = up_reset_all();
     fm_midi_src = BOARD_SMK37 ? 0 : 3;
     fm_midi_base(0);
-    memset(oa_ccmap, 0, sizeof oa_ccmap);
+    oa_cc_defaults();
     for (i = 0; i < 12u * 9u; i++)
         oa_dbp_tab[i / 9u][i % 9u] = OA_DBP[i / 9u][i % 9u];
     oa_tune = 440u;
@@ -644,6 +651,10 @@ static void oa_ctl_cc(uint32_t b, uint32_t v)
         idx = (v * 40u + 63u) / 127u;
         org_set(OP_ATK_LEVEL, org_bi(OP_ATK_LEVEL, idx));
         org_set(OP_REL_LEVEL, org_bi(OP_REL_LEVEL, idx));
+        return;
+    }
+    if (b == OP_ROT_SPEED) {                            /* 0.18.21: the mod wheel's thresholds (as CC 1 always had): SLOW, STOP, FAST */
+        org_set(OP_ROT_SPEED, v / 43u == 0u ? 1u : v / 43u == 1u ? 0u : 2u);
         return;
     }
     mx = org_pmax(b);
@@ -1707,12 +1718,13 @@ static void scr_home(void)
         int32_t a = j * 60;
         lx = HU10(2015) + home_sin(a) * 14 / 1000 - 6;
         ly = HU(417) + R1_DY - home_cos(a) * 14 / 1000 - 4;
-        ctext(lx + 6, ly, &AF_X, ROT_POS[j], j == (int32_t)pos && lit ? C_AMBER : RGB565(0xff, 0xff, 0xff), RGB565(0x10, 0x10, 0x10));
+        /* 0.18.22 (owner): the configured position shows always: amber when the scanner is on, cream when it is off */
+        ctext(lx + 6, ly, &AF_X, ROT_POS[j], j == (int32_t)pos ? (lit ? C_AMBER : C_SET) : RGB565(0xff, 0xff, 0xff), RGB565(0x10, 0x10, 0x10));
     }
     disc(HU10(2015), HU(417) + R1_DY, 8, RGB565(0x11, 0x11, 0x11));
     disc(HU10(2015), HU(417) + R1_DY, 7, RGB565(0x33, 0x33, 0x33));
     cv_line_t(HU10(2015), HU(417) + R1_DY, HU10(2015) + home_sin(pos * 60) * 6 / 1000, HU(417) + R1_DY - home_cos(pos * 60) * 6 / 1000,
-              lit ? C_AMBER : C_DIM, 2);
+              lit ? C_AMBER : C_SET, 2);
     /* PERC, rotated, and the percussion tabs */
     art_blit(HU(310) - 1 - HOME_PERC_W / 2, HU(415) + R1_DY - HOME_PERC_H / 2, HOME_PERC_W, HOME_PERC_H, HOME_PERC);
     home_tab(HU10(3235) - 1, HU(378) + R1_DY, HU(51), HU(74), "ON", org_patch[OP_PERC] != 0);

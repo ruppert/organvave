@@ -6,7 +6,7 @@
  * 2. GLO's MIDI channel N: N, N + 1, N + 2 are the manuals (round the 16) and every other channel is ignored.
  * 3. sound: the lower manual and the pedals sound with their own drawbars (and are silent with those at 0).
  * 4. the swell (CC 7 and 11): 127 is the level of the patch, 64 is about half, 0 is silent.
- * 5. the drawbars (CC 70..78, inverted) of the channel's manual and the rotor speed (CC 1, CC 64), applied by the main loop.
+ * 5. the drawbars (CC 70..78, inverted) of the channel's manual and the rotor speed (CC 1 by the MIDI CC map's default, CC 64), applied by the main loop.
  * 6. CC 123 releases the channel's manual only. */
 #include "host.h"
 #include "../firmware/src/organ_app.c"
@@ -218,6 +218,8 @@ int main(void)
     cc(1, 70, 0); cc(2, 76, 0);
     step();
     check("  .. ch 2 the lower and ch 3 the pedal drawbars", org_patch[OP_LB] == 8 && org_patch[OP_PB + 6] == 8 && org_patch[OP_UB] == 0);
+    oa_cc_defaults();                                /* 0.18.21: the boot's default map (oa_cfg_load on a blank store): CC 1 is the Leslie's speed */
+    check("the default MIDI CC map: CC 1 drives the ROTARY SPEED", oa_ccmap[OP_ROT_SPEED] == 1);
     cc(0, 1, 0);
     step();
     check("CC 1 at 0: the rotor SLOW", org_patch[OP_ROT_SPEED] == 1);
