@@ -127,11 +127,11 @@ int main(int argc, char **argv)
         bad += check("  .. SELECT +1: the four knobs", oa_home_reg == 5);
         v0 = org_patch[OP_DRV_GAIN];
         turn(EN_K1, 1);
-        bad += check("  .. the knobs: K1 is DRIVE, and turns its GAIN up (0.11.1: no switch)", org_patch[OP_DRV_GAIN] == v0 + 1 && oa_page == 0);
+        bad += check("  .. the knobs: K1 is DRIVE, and turns its GAIN up (0.11.1: no switch)", org_patch[OP_DRV_GAIN] == v0 + HOME4_SPEED && oa_page == 0);
         turn(EN_K1 + 3, 1);
         bad += check("  .. EXPR (K4): clockwise at full stays at full (0 dB down)", org_patch[OP_EXPR] == 0);
         turn(EN_K1 + 3, -2);
-        bad += check("  .. EXPR: counter-clockwise two steps: 2 dB down", org_patch[OP_EXPR] == 2);
+        bad += check("  .. EXPR: counter-clockwise two steps: 2 detents x HOME4_SPEED dB down", org_patch[OP_EXPR] == 2 * HOME4_SPEED);
         turn(EN_K1 + 3, 2);
         bad += check("  .. EXPR back to full", org_patch[OP_EXPR] == 0);
         turn(EN_SELECT, -4);

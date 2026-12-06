@@ -2325,6 +2325,8 @@ static void home_click(int32_t s)
     org_set(OP_REL_LEVEL, org_bi(OP_REL_LEVEL, (uint32_t)v));
 }
 
+/* 0.18.14: the HOME knobs DRIVE, REVERB, CLICK and EXPR move this many steps a detent (the on-screen knob turned too slowly) */
+#define HOME4_SPEED 3
 static void home_knobs(void)
 {
     int32_t s;
@@ -2373,16 +2375,16 @@ static void home_knobs(void)
             if ((s = panel_enc(EN_K1 + k)) != 0)
                 oa_adj(2u, k, s);                         /* PERC, SOFT, FAST, 3RD */
         break;
-    default:                                              /* DRIVE, REVERB, CLICK, EXPR */
+    default:                                              /* DRIVE, REVERB, CLICK, EXPR: 0.18.14, each detent moves HOME4_SPEED steps (faster knobs) */
         if ((s = panel_enc(EN_K1)) != 0) {
-            oa_adj(4u, 1u, s);                          /* the GAIN row */
+            oa_adj(4u, 1u, s * HOME4_SPEED);            /* the GAIN row */
         }
         if ((s = panel_enc(EN_K1 + 1)) != 0)
-            oa_adj(5u, 0u, s);
+            oa_adj(5u, 0u, s * HOME4_SPEED);
         if ((s = panel_enc(EN_K1 + 2)) != 0)                  /* CLICK: ATTACK and RELEASE CLICK together, 0 .. the maximum (0.18.6) */
-            home_click(s);
+            home_click(s * HOME4_SPEED);
         if ((s = panel_enc(EN_K1 + 3)) != 0)                  /* EXPR: the output volume; clockwise is louder (0 full, 60 dB down) */
-            org_set(OP_EXPR, (uint32_t)clamp((int32_t)org_patch[OP_EXPR] - s, 0, 60));
+            org_set(OP_EXPR, (uint32_t)clamp((int32_t)org_patch[OP_EXPR] - s * HOME4_SPEED, 0, 60));
         break;
     }
 }
