@@ -329,7 +329,7 @@ static void web_frame(void)
     settings_poll();
     autosave_poll();
 #if BOARD_SMK37
-    smk_faders();                                         /* main.c's smk_frame (0.18.17: the browser build never ran the faders, the wheels or the pedal); the pads come in by web_smk_pad */
+    smk_faders();                                         /* main.c's smk_frame (the browser build never ran the faders, the wheels or the pedal); the pads come in by web_smk_pad */
     smk_wheels();
     smk_pedal();
 #endif
