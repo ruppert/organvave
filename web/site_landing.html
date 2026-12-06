@@ -8,6 +8,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="OrganVave: a tonewheel-organ firmware for the M-VAVE FM-1 and SMK-37. Nine drawbars, percussion, vibrato and chorus, a rotary speaker, drive and EQ. Install it from the browser, with Chrome or Edge.">
+<!-- Counting is off until the GoatCounter script is set here (with your code): visits (page views) and the installs that finished,
+     as the events install/<model>. Example, with your own code in place of SEU-CODIGO:
+     <script data-goatcounter="https://SEU-CODIGO.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script> -->
 <title>OrganVave — a tonewheel organ for the M-VAVE FM-1 and SMK-37</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -877,8 +880,16 @@ function showDetected(label, ota, pk) {
   box.append(t("det"), b, (ota ? t("det_ota") : "") + (pk ? t("det_fw") + "v" + pk.version : ""));
   box.hidden = false;
 }
+/* the installs that finished (0.18.22): one GoatCounter event per install, the model in its path; a no-op until the counter's script is in the page */
+let installModel = "", installCounted = false;
+const countInstall = () => {
+  if (installCounted || !installModel) return;
+  installCounted = true;
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: "install/" + installModel, title: "install " + installModel, event: true }); } catch (_) { /* (no counter) */ }
+};
 async function runInstall(portName, chosen) {
   if (writing) return;
+  installCounted = false;
   if ($("portpick").open) $("portpick").close();
   lockInstaller(true);
   $("detected").hidden = true; detKey = null;
@@ -897,19 +908,20 @@ async function runInstall(portName, chosen) {
       if (k === "loader") { sayK("loader"); setBar(6, "loader"); }
       if (k === "write") { sayK("write"); writeBar(a); }
       if (k === "reboot") { stopCrawl(); sayK("reboot"); setBar(100, "reboot"); }
-      if (k === "done") { stopCrawl(); setBar(100, "done"); sayK("done"); }
+      if (k === "done") { stopCrawl(); setBar(100, "done"); sayK("done"); countInstall(); }
     };
     /* which device is it: its identity (the running firmware's, or the update loader's) */
     const dev = await up.find(() => true);
     if (!dev && !portName) { sayK("notfound"); offerPorts(midi); lockInstaller(false); return; }
     const ota = !!dev && /^ota-/i.test(dev.id.model);
     const model = dev ? dev.id.model.replace(/^ota-/i, "") : chosen;
+    installModel = String(model);
     if (dev) dev.link.close();
     const pk = PKGS.find((p) => modelOf(p.product) === model);
     if (!pk) { sayK("unknown", dev ? dev.id.text : String(model)); lockInstaller(false); return; }
     showDetected(dev ? model : chosen, ota, pk);
     const image = images[pk.product];
-    if (ota) sayK((await up.resume(image, step, pk.product)) ? "done" : "stopped");
+    if (ota) { const finished = await up.resume(image, step, pk.product); sayK(finished ? "done" : "stopped"); if (finished) countInstall(); }
     else await up.install(image, pk.product, step);
   } catch (e) {
     if (e && e.code && TEXT[lang][e.code]) sayK(e.code, e.detail || "");
