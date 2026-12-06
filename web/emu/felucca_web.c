@@ -328,6 +328,11 @@ static void web_frame(void)
     org_adv_poll();                                       /* main.c: the click tables the patch asks for (the browser build had none) */
     settings_poll();
     autosave_poll();
+#if BOARD_SMK37
+    smk_faders();                                         /* main.c's smk_frame (0.18.17: the browser build never ran the faders, the wheels or the pedal); the pads come in by web_smk_pad */
+    smk_wheels();
+    smk_pedal();
+#endif
     UI_LEDS();
     UI_DRAW();
 }
@@ -341,6 +346,16 @@ static uint32_t ring_w, ring_r, web_samples_due;
 static void web_ms(void)
 {
     fm1_ms++;
+#if BOARD_SMK37
+    {   /* the SMK's input frame (1.6 ms: 16 ticks of the 10 kHz scan) counts here: the scan that counts it is not run in the browser */
+        static uint32_t fr_acc;
+        fr_acc += 5u;                                     /* 5 frames per 8 ms = 1.6 ms a frame */
+        if (fr_acc >= 8u) {
+            fr_acc -= 8u;
+            fm1_in.frames++;
+        }
+    }
+#endif
     web_ticks += 1000u * FM1_TICKS_PER_US;
     web_samples_due += FS;
     while (web_samples_due >= 1000u * HALF_FRAMES) {      /* an I2S half: the audio ISR renders it */
@@ -368,6 +383,10 @@ static void web_ms(void)
         web_frame();
     } else {
         UI_INPUT();                                       /* main.c's wait loop */
+#if BOARD_SMK37
+        smk_wheels();                                     /* (main.c's smk_poll: the wheels and the pedal between frames; the pads come in by web_smk_pad) */
+        smk_pedal();
+#endif
     }
 }
 
