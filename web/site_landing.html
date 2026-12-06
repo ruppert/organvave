@@ -376,6 +376,7 @@
 
       <div class="detected" id="detected" role="status" hidden></div>
       <button id="go" disabled><span data-t="install"></span> <small class="curver-b"></small></button>
+      <p class="ctr" id="ctr" hidden><span class="en">Installs completed:</span><span class="pt">Instalações concluídas:</span> <b id="ctrn"></b></p>
 
       <dialog class="portpick" id="portpick"><b data-t="pick_t"></b><p data-t="pick_d"></p>
         <label data-t="pick_port"></label><select id="portsel" size="4" aria-label="MIDI"></select>
@@ -887,11 +888,20 @@ function showDetected(label, ota, pk) {
 }
 /* the installs that finished (0.18.22): one install_done event per install in the dataLayer (Google Tag Manager, GTM-M8GJHQDV) */
 let installModel = "", installCounted = false;
+/* the public counter (web/counter_apps_script.gs, a Google Apps Script web app): its /exec address; empty = no counter shown */
+const COUNTER_URL = "";
 const countInstall = () => {
   if (installCounted || !installModel) return;
   installCounted = true;
   try { window.dataLayer = window.dataLayer || []; window.dataLayer.push({ event: "install_done", install_model: installModel }); } catch (_) { /* (no tag manager) */ }
+  if (COUNTER_URL && typeof fetch === "function") { try { fetch(COUNTER_URL + "?action=inc&model=" + encodeURIComponent(installModel), { mode: "no-cors" }).catch(() => {}); } catch (_) { /* (offline) */ } }
 };
+/* the total on the page: shown only when the counter answers */
+const loadCount = () => {
+  if (!COUNTER_URL || typeof fetch !== "function") return;
+  fetch(COUNTER_URL + "?action=get").then((r) => r.json()).then((d) => { if (d && typeof d.total === "number") { $("ctrn").textContent = String(d.total); $("ctr").hidden = false; } }).catch(() => {});
+};
+loadCount();
 async function runInstall(portName, chosen) {
   if (writing) return;
   installCounted = false;
