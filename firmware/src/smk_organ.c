@@ -73,7 +73,7 @@ static void smk_bars(const uint8_t *v)          /* the upper drawbars become v, 
     uint32_t i;
     for (i = 0; i < 9u; i++)
         org_set(OP_UB + i, v[i]);
-    oa_flash("DRAWBAR PRESET");
+    oa_flash_low("DRAWBAR PRESET");
 }
 
 /* a pad's note on MIDI OUT, on channel 10 (smk_midi_out.c: 36..51, the velocity and the release, as FMini-1) */
@@ -163,6 +163,7 @@ static void smk_fader_set(uint32_t f, uint32_t v)   /* v 0..127 */
 {
     char m[32];
     uint32_t bar = 0, t = smk_fader_target(f, &bar), n;
+    int low = 0;                                 /* 0.18.16: a drawbar's message sits low */
     if (t == SMK_F_NONE)
         return;
     if (t == SMK_F_EXPR) {                       /* EXPR: up louder, 0 dB at the top, 60 dB down at the bottom */
@@ -187,8 +188,12 @@ static void smk_fader_set(uint32_t f, uint32_t v)   /* v 0..127 */
         smk_cat(smk_cat(smk_cpy(m, SMK_MAN_NAME[smk_man]), " "), SMK_BAR_NAME[bar]);
         smk_cat(m, ": ");
         fmt_fix(m + smk_len(m), (int32_t)org_patch[t], 0);
+        low = 1;
     }
-    oa_flash(m);
+    if (low)
+        oa_flash_low(m);
+    else
+        oa_flash(m);
 }
 
 /* K1 is the virtual MASTER pot: its value on MIDI OUT as CC 102 (K1's CC), when it moves (FMini-1's fa_mv_poll) */

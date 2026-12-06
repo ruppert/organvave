@@ -204,6 +204,7 @@ static void oa_dbp_set(int on)
 /* a quick message over everything, 0.5 s (0.9.35: the DRAWBAR PRESET MODE's switches) */
 static char oa_fl[24];
 static uint32_t oa_fl_until;
+static uint8_t oa_fl_low;                                 /* 0.18.16: the message sits low (under the drawbars), for the drawbars' messages only */
 static int oa_fl_on(void) { return oa_fl_until && (int32_t)(fm1_ms - oa_fl_until) < 0; }
 static void oa_flash(const char *t)
 {
@@ -211,6 +212,12 @@ static void oa_flash(const char *t)
     oa_fl_until = fm1_ms + 500u;
     if (!oa_fl_until)
         oa_fl_until = 1;
+    oa_fl_low = 0;
+}
+static void oa_flash_low(const char *t)                   /* the same, low on the screen (the drawbars' messages, 0.18.16) */
+{
+    oa_flash(t);
+    oa_fl_low = 1;
 }
 
 /* the drive's types by dr_t.type (dr_type_of of OP_DRV_TYPE; seven since 0.11.0: the bytes 2 .. 8, 8 EXTREME; six since 0.9.41: the bytes 2 .. 7; 0 and 1, the removed TUBE
@@ -1914,11 +1921,11 @@ static void oa_scene(void)
         ctext(120, ty + AF_S.h, &AF_S, "Other Keys: Various switches", C_CREAM, RGB565(0x00, 0x00, 0x00));
         ctext(120, ty + 2 * AF_S.h + 4, &AF_S, "SAVE: Store current as preset", C_CREAM, RGB565(0x00, 0x00, 0x00));
     }
-    if (oa_fl_on()) {                                     /* a quick message (0.5 s), over the DRAWBAR PRESET pop-up; 0.18.15: low, under the bars */
-        int32_t w = text_w(&AF_M, oa_fl) + 28;
-        cv_rect(120 - w / 2 - 2, 196, w + 4, 36, C_ORANGE);
-        cv_rect(120 - w / 2, 198, w, 32, C_POP);
-        ctext(120, 205, &AF_M, oa_fl, C_AMBER, C_POP);
+    if (oa_fl_on()) {                                     /* a quick message (0.5 s), over the DRAWBAR PRESET pop-up; low (196) for the drawbars (0.18.16) */
+        int32_t w = text_w(&AF_M, oa_fl) + 28, yb = oa_fl_low ? 196 : 102;
+        cv_rect(120 - w / 2 - 2, yb, w + 4, 36, C_ORANGE);
+        cv_rect(120 - w / 2, yb + 2, w, 32, C_POP);
+        ctext(120, yb + 9, &AF_M, oa_fl, C_AMBER, C_POP);
     }
 #if BOARD_SMK37
     smk_draw();                                           /* the SMK's diagnostics page (smk_organ.c) */
