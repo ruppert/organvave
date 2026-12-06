@@ -40,9 +40,9 @@ The FM-1's manual still applies; the SMK-37's controls map onto the FM-1's like 
 | K2 / K3 / K4 | PRESETS / SELECT / ALGORITHM |
 | K5..K8 | KNOB 1..4 |
 | FX, SCALE, CHORD, NOTE REPEAT, PARA, GLOBE | FX, SCL, ENV, LFO, EDIT, GLO |
-| PATCH / BT | HOME / SAVE |
+| PATCH / SEQ REC | HOME / SAVE |
 | ARP / SEQ | ARP (DRAWBAR PRESET MODE) / SEQ |
-| SEQ PLAY / SEQ REC | PLAY / REC |
+| SEQ PLAY / BT | PLAY / REC (unused) |
 | OCTAVE- / OCTAVE+ | OCT- / OCT+ |
 | OCTAVE- + OCTAVE+ held at power-on | HARDWARE CALIBRATION: teach the buttons and knobs again |
 

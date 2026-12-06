@@ -35,14 +35,14 @@ panel_t panel __attribute__((section(".noinit")));
 
 #if BOARD_SMK37
 /* SMK-37 Pro (smk_input.h button ids, confirmed on a unit; the printed SMK label -> the FM-1 function):
- * FX = FX, SCALE = SEL, CHORD = ENV, NOTE REPEAT = LFO, PARA = EDIT, GLOBE = GLO, PATCH = HOME, BT = SAVE,
+ * FX = FX, SCALE = SEL, CHORD = ENV, NOTE REPEAT = LFO, PARA = EDIT, GLOBE = GLO, PATCH = HOME, SEQ REC = SAVE, BT = REC (unused),
  * ARP, SEQ as printed, SEQ PLAY = PLAY, SEQ REC = REC, OCTAVE- / + as printed. KNOB BANK (the menu), FADER BANK,
  * < and > (pages) keep SMK functions (ui_input.c). Knobs as the FM-1's top row: K1 = MASTER (smk_input.h: the FM-1's MASTER pot, as a virtual one),
  * OrganVave (smk37-port.yaml): K2 = PRESETS, K3 = SELECT, K4 = ALGORITHM; K5..K8 = KNOB 1..4 (the screen's four dials).
  * HARDWARE CALIBRATION (OCT- + OCT+ at power-on) re-teaches all of it. */
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
-    {14, 8, 9, 7, 13, 10, 12, 11, 6, 15, 16, 17, 4, 5},
+    {14, 8, 9, 7, 13, 10, 12, 17, 6, 15, 16, 11, 4, 5},   /* (0.18.10: SAVE on SEQ REC, the BT button is REC, unused) */
     {2, 3, 1, 4, 5, 6, 7},                       /* (OrganVave, the owner: K2 PRESETS, K3 SELECT, K4 ALGORITHM, K5..K8 KNOB 1..4) */
     {1, 1, 1, 1, 1, 1, 1},
 };

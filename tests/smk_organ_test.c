@@ -296,5 +296,7 @@ int main(void)
     smk_out_mode = 0;
 
     printf("%s\n", bad ? "SMK ORGAN TEST FAILED" : "smk organ test passed");
+    /* 0.18.10: SAVE is SEQ REC (matrix id 17); BT is REC (id 11), no function */
+    bad += !(panel.btn[B_SAVE] == 17 && panel.btn[B_REC] == 11);
     return bad != 0;
 }
