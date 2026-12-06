@@ -1959,6 +1959,7 @@ static uint32_t oa_signature(void)
     h = (h ^ (oa_fl_on() ? oa_fl_until : 0u)) * 16777619u;   /* a quick message: drawn, then gone */
 #if BOARD_SMK37
     h = (h ^ (oa_mv_on() ? 0x80000000u | oa_mv_val() : 0u)) * 16777619u;   /* (the MASTER VOLUME pop-up) */
+    h = (h ^ smk_out_mode ^ (uint32_t)smk_out_ch << 2) * 16777619u;   /* 0.18.20: MIDI OUT and MIDI OUT CH redraw as they change */
     h = (h ^ smk_sig()) * 16777619u;                      /* the diagnostics page: every frame while it is open */
 #endif
     return h;

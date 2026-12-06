@@ -295,6 +295,35 @@ int main(void)
     bad += check("  .. mode TRS: nothing on USB", !mo_has(0xB0u, 112u, 40u));
     smk_out_mode = 0;
 
+    /* 0.18.20: MIDI SETTINGS: MIDI OUT and MIDI OUT CH redraw as ALGORITHM changes them, not on leaving the line */
+    {
+        uint32_t sg, m0, c0;
+        oa_gl = 6;
+        oa_ms_row = 0;
+        ui.force = 1;
+        oa_draw();
+        sg = oa_signature();
+        m0 = smk_out_mode;
+        host_enc[panel.enc[EN_ALGO]] = 1;
+        oa_input();
+        oa_input();
+        bad += check("MIDI SETTINGS: ALGORITHM changes MIDI OUT", smk_out_mode != m0);
+        bad += check("  .. and the picture changes at once", oa_signature() != sg);
+        oa_ms_row = 1;
+        oa_draw();
+        sg = oa_signature();
+        c0 = smk_out_ch;
+        host_enc[panel.enc[EN_ALGO]] = 1;
+        oa_input();
+        oa_input();
+        bad += check("  .. MIDI OUT CH changes with ALGORITHM", smk_out_ch != c0);
+        bad += check("  .. and its picture changes at once", oa_signature() != sg);
+        oa_gl = 0;
+        oa_ms_row = 0;
+        smk_out_mode = 0;
+        smk_out_ch = 0;
+    }
+
     printf("%s\n", bad ? "SMK ORGAN TEST FAILED" : "smk organ test passed");
     /* 0.18.10: SAVE is SEQ REC (matrix id 17); BT is REC (id 11), no function */
     bad += !(panel.btn[B_SAVE] == 17 && panel.btn[B_REC] == 11);
