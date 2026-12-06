@@ -73,7 +73,7 @@ static void smk_bars(const uint8_t *v)          /* the upper drawbars become v, 
     uint32_t i;
     for (i = 0; i < 9u; i++)
         org_set(OP_UB + i, v[i]);
-    oa_flash("DRAWBARS");
+    oa_flash("DRAWBAR PRESET");
 }
 
 /* a pad's note on MIDI OUT, on channel 10 (smk_midi_out.c: 36..51, the velocity and the release, as FMini-1) */

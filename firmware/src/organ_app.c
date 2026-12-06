@@ -1914,11 +1914,11 @@ static void oa_scene(void)
         ctext(120, ty + AF_S.h, &AF_S, "Other Keys: Various switches", C_CREAM, RGB565(0x00, 0x00, 0x00));
         ctext(120, ty + 2 * AF_S.h + 4, &AF_S, "SAVE: Store current as preset", C_CREAM, RGB565(0x00, 0x00, 0x00));
     }
-    if (oa_fl_on()) {                                     /* a quick message (0.5 s), over the DRAWBAR PRESET pop-up */
+    if (oa_fl_on()) {                                     /* a quick message (0.5 s), over the DRAWBAR PRESET pop-up; 0.18.15: low, under the bars */
         int32_t w = text_w(&AF_M, oa_fl) + 28;
-        cv_rect(120 - w / 2 - 2, 102, w + 4, 36, C_ORANGE);
-        cv_rect(120 - w / 2, 104, w, 32, C_POP);
-        ctext(120, 111, &AF_M, oa_fl, C_AMBER, C_POP);
+        cv_rect(120 - w / 2 - 2, 196, w + 4, 36, C_ORANGE);
+        cv_rect(120 - w / 2, 198, w, 32, C_POP);
+        ctext(120, 205, &AF_M, oa_fl, C_AMBER, C_POP);
     }
 #if BOARD_SMK37
     smk_draw();                                           /* the SMK's diagnostics page (smk_organ.c) */
