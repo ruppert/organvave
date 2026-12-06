@@ -1129,6 +1129,18 @@ int main(int argc, char **argv)
         bad += check("MIDI CC: the tuning is named TUNING", !strcmp(nm, "TUNING"));
         bad += check("MIDI CC: the retired and reserved bytes are skipped, the tuning is not", oa_cc_skip(OP_XT_COMP) && oa_cc_skip(OP_PC_BUSB) && oa_cc_skip(28) && oa_cc_skip(OP_TEMP) && !oa_cc_skip(OP_TUNING));
         bad += check("MIDI CC: the list goes 26 -> 29 and 57 -> 59", oa_cc_nb(26, 1) == 29 && oa_cc_nb(57, 1) == 59 && oa_cc_nb(59, -1) == 57);
+        {   /* 0.18.12: LEAKAGE and CLICK are controls; CLICK sets both click levels, 0 .. the maximum */
+            char nm2[24];
+            oa_ctl_name(nm2, 85u);
+            bad += check("MIDI CC: LEAKAGE is named and listed", !strcmp(nm2, "LEAKAGE") && !oa_cc_skip(85u));
+            oa_ctl_name(nm2, OA_CLICK_CC);
+            bad += check("MIDI CC: CLICK is named and listed", !strcmp(nm2, "CLICK") && !oa_cc_skip(OA_CLICK_CC) && oa_cc_nb(85u, 1) == (int32_t)OA_CLICK_CC);
+            oa_ctl_cc(OA_CLICK_CC, 127u);
+            bad += check("MIDI CC: CLICK at 127 sets ATTACK and RELEASE CLICK to the maximum (40)",
+                         org_ci(OP_ATK_LEVEL, org_patch[OP_ATK_LEVEL]) == 40u && org_ci(OP_REL_LEVEL, org_patch[OP_REL_LEVEL]) == 40u);
+            oa_ctl_cc(OA_CLICK_CC, 0u);
+            bad += check("  .. and 0 sets both to 0", org_ci(OP_ATK_LEVEL, org_patch[OP_ATK_LEVEL]) == 0u && org_ci(OP_REL_LEVEL, org_patch[OP_REL_LEVEL]) == 0u);
+        }
         bad += check("MIDI CC: the pedal shows its 16' and 8' only (18, 20), not its other seven", oa_cc_nb(18, 1) == 20 && oa_cc_nb(20, 1) == 29 && oa_cc_nb(20, -1) == 18 &&
                      oa_cc_skip(OP_PB + 1) && oa_cc_skip(OP_PB + 3) && oa_cc_skip(OP_PB + 8) && !oa_cc_skip(OP_PB + 2));
     }

@@ -470,7 +470,8 @@ static void oa_sv_letter(int32_t s)
  * SELECT picks a line, ALGORITHM changes it (or opens the list / ABOUT); GLO goes back, then closes. Kept in the settings record
  * (settings.c set_bytes): row 7 holds FMini-1's layout for the two MIDI bytes (so they carry over) and, since 0.9.5, the marker
  * 0xC5, the lower and pedal channels; rows 8..10 hold the CC of each patch byte (0 none) */
-#define OA_NCTL 84u                                       /* the patch bytes a CC may drive (OP_UB .. OP_SPLIT_PT; OP_DRV_FAT, unused, is skipped in the list) */
+#define OA_NCTL 87u                                       /* 0.18.12: + LEAKAGE (85) and CLICK (86, a virtual control: ATTACK and RELEASE CLICK together) */
+#define OA_CLICK_CC 86u                                   /* the patch bytes a CC may drive (OP_UB .. OP_XT_LEAK; OP_DRV_FAT, unused, is skipped in the list) */
 #define OA_NROW 6u                                       /* (0.9.74: TUNING, TRANSPOSE, FACTORY RESET, SUPPORT ORGANVAVE from FMini-1; ABOUT last) */
 #define OA_GL_VIS 8u                                      /* the rows on the screen (34 .. 202, the foot rule at 226); the list scrolls */
 static uint8_t oa_gl;                                     /* 0 closed, 1 GLOBAL, 2 MIDI CC, 3 ABOUT, 4 FACTORY RESET's question, 5 SUPPORT, 6 MIDI SETTINGS, 7 MIDI MONITOR */
@@ -589,7 +590,7 @@ static void oa_factory_reset(void)
 static uint8_t oa_cc_skip(uint32_t n)
 {
     return n == OP_DRV_FAT || n == OP_TEMP || n == 28u || n == OP_ATK_MODEL || n == OP_ATK_MIN || n == OP_ATK_MAX ||
-           n == OP_REL_MODEL || (n >= OP_XT_COMP && n <= OP_XT_MIN) || n == OP_PC_BUSA || n == OP_PC_BUSB ||
+           n == OP_REL_MODEL || (n >= OP_XT_COMP && n <= OP_XT_MIN) || n == OP_XT_ON || n == OP_PC_BUSA || n == OP_PC_BUSB ||
            n == OP_PB + 1u || (n >= OP_PB + 3u && n <= OP_PB + 8u);
 }
 /* the next control of the MIDI CC list (the bytes oa_cc_skip names are not controls) */
@@ -631,7 +632,15 @@ static void oa_cc_assign(uint32_t ctl, uint32_t cc)
 /* a control moved by a CC (value 0..127 over its range, as a knob would) */
 static void oa_ctl_cc(uint32_t b, uint32_t v)
 {
-    uint32_t mx = org_pmax(b), idx = (v * mx + 63u) / 127u;
+    uint32_t mx, idx;
+    if (b == OA_CLICK_CC) {                               /* 0.18.12: the HOME CLICK knob's range (0 .. 40), both click levels */
+        idx = (v * 40u + 63u) / 127u;
+        org_set(OP_ATK_LEVEL, org_bi(OP_ATK_LEVEL, idx));
+        org_set(OP_REL_LEVEL, org_bi(OP_REL_LEVEL, idx));
+        return;
+    }
+    mx = org_pmax(b);
+    idx = (v * mx + 63u) / 127u;
     if (b == OP_DRV_FAT)
         return;
     if (b >= OP_TUNING && b < OP_VIB_UP)
@@ -1795,6 +1804,10 @@ static const char *const OA_CN[58] = {
 static void oa_ctl_name(char *out, uint32_t b)
 {
     uint32_t r;
+    if (b == OA_CLICK_CC) {
+        str_cpy(out, "CLICK", 16);
+        return;
+    }
     if (b < 27u) {
         static const char *const MAN[3] = {"UPPER ", "LOWER ", "PEDAL "};
         str_cpy(out, MAN[b / 9u], 8);
