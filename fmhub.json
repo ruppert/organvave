@@ -1,0 +1,24 @@
+{
+  "what": "A Hammond B3 emulation for the FM-1 and SMK-37. Based on our beloved SetBFree with extras added.",
+  "author": "Ruppert",
+  "kinds": ["synth"],
+  "play": "https://ruppert.github.io/organvave/emu/",
+  "editor": "https://ruppert.github.io/organvave/editor/",
+  "cheat": "",
+  "image": "docs/card.png",
+  "color": "#FF7A00",
+  "sounds": ""
+}
+
+
+smk37": {
+  "what": "A Hammond B3 emulation for the FM-1 and SMK-37. Based on our beloved SetBFree with extras added.",
+  "author": "Ruppert",
+  "kinds": ["synth"],
+  "play": "https://ruppert.github.io/organvave/emu/",
+  "editor": "https://ruppert.github.io/organvave/editor/",
+  "cheat": "",
+  "image": "docs/card.png",
+  "color": "#FF7A00",
+  "sounds": ""
+}
