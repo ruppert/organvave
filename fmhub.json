@@ -5,7 +5,7 @@
   "play": "https://ruppert.github.io/organvave/emu/",
   "editor": "https://ruppert.github.io/organvave/editor/",
   "cheat": "",
-  "image": "docs/card.png",
+  "image": "docs/screen_home.png",
   "color": "#FF7A00",
   "sounds": ""
 }
@@ -18,7 +18,7 @@ smk37": {
   "play": "https://ruppert.github.io/organvave/emu/",
   "editor": "https://ruppert.github.io/organvave/editor/",
   "cheat": "",
-  "image": "docs/card.png",
+  "image": "docs/screen_home.png",
   "color": "#FF7A00",
   "sounds": ""
 }
