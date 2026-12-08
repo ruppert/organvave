@@ -35,7 +35,7 @@ The FM-1's manual still applies; the SMK-37's controls map onto the FM-1's like 
 | KNOB BANK + FADER BANK together | the diagnostics page (keys, pads, faders, wheels, pedal, buttons, the ADC, live); again to close |
 | Mod wheel | the Leslie: up past 2/3 FAST, down under 1/3 SLOW |
 | Pitch wheel | nothing (an organ has no bend) |
-| Pedal (a footswitch) | the Leslie SLOW / FAST |
+| Pedal (a footswitch) | GLOBAL > PEDAL FUNCTION: LESLIE (the Leslie SLOW / FAST, as before) or SUSTAIN (while it is down, the keys' releases wait) |
 | K1 | MASTER (volume) |
 | K2 / K3 / K4 | PRESETS / SELECT / ALGORITHM |
 | K5..K8 | KNOB 1..4 |
@@ -55,6 +55,8 @@ The SMK-37's TRS jack is a MIDI output only (there is no TRS MIDI IN); MIDI IN i
 | UPPER / LOWER / PEDAL CHANNEL | the organ's manuals and pedals, ALL or OFF |
 | MIDI IN CC | the CC that the incoming MIDI controls, as on the FM-1 |
 | MIDI MONITOR | the incoming MIDI on the screen |
+
+The GLOBAL list has two more rows, before TUNING: PEDAL FUNCTION (LESLIE or SUSTAIN, what the pedal does) and PEDAL POLARITY (NORMAL: the pedal is pressed when its jack reads low; REVERSE: a normally closed pedal). At power-on, after the splash, the pedal is read: a pedal that reads pressed sets REVERSE, one that reads open sets NORMAL, and in between the saved choice stays (as on FMini-1).
 
 The keyboard sends MIDI all the time, as on FMini-1, whatever the page: the 37 keys (notes on MIDI OUT CH), the pads (notes 36..51 on channel 10), the faders (CC 110..113), the knobs K1..K8 (CC 102..109), and K1's MASTER volume (CC 102). With MIDI OUT set to USB the USB port gets them; set to TRS the jack gets them; ALL sends to both.
 

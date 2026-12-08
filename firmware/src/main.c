@@ -201,6 +201,9 @@ static void fm1_main(void)
         master_poll();
     }
     kb_boot_hold = 0;
+#if BOARD_SMK37
+    smk_pedal_boot();                               /* GLOBAL > PEDAL POLARITY from the pedal at power-on (smk_organ.c) */
+#endif
     lcd_fill(0, 0, 240, 240, T_BG);
 
     for (;;) {

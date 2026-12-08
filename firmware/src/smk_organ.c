@@ -14,7 +14,9 @@
  *    acts only once it moves (also after a bank or manual change), so nothing jumps; a move shows its value for 0.5 s.
  *  - The mod wheel is the Leslie's speed: up past 2/3 FAST, down under 1/3 SLOW (a switch with hysteresis, acting on the
  *    crossing, so the pads and the pedal can switch it too). The pitch wheel does nothing (an organ has no bend).
- *  - The pedal input (a footswitch) switches the Leslie SLOW / FAST, either polarity (its rest learnt).
+ *  - The pedal input (a footswitch on the pedal jack) does what GLOBAL > PEDAL FUNCTION says: LESLIE switches SLOW / FAST,
+ *    SUSTAIN holds the keys' releases while it is down (eng_organ.c org_sustain). GLOBAL > PEDAL POLARITY (NORMAL or
+ *    REVERSE) is set at power-on by a test of the pedal (smk_pedal_boot), as FMini-1 does.
  *  - < and >: the preset before / after. KNOB BANK and FADER BANK together: the diagnostics page (the keys, pads,
  *    faders, wheels, pedal, buttons, the ADC live: the serial console the kit's bring-up uses is not in OrganVave). */
 #ifndef SMK_ORGAN_C
@@ -282,30 +284,40 @@ static void smk_wheels(void)
         zone = 1;
 }
 
-/* the pedal input as a footswitch: its rest is the reading at power-on (or one held 5 s: plugged in later, the other
- * polarity); a press is 300 counts away from it, a release back within 150. A press switches the Leslie */
+/* the pedal input as a footswitch (FMini-1's sus_poll): pressed when the raw reading is low (NORMAL) or high (REVERSE),
+ * hysteresis 300 / 700. A press switches the Leslie (PEDAL FUNCTION LESLIE) or holds the keys (SUSTAIN) */
+static uint8_t smk_ped_down;
 static void smk_pedal(void)
 {
-    static int32_t rest = -1;
-    static uint32_t away_since;
-    static uint8_t down;
-    int32_t p = fm1_in.pedal, d;
+    uint32_t raw = fm1_in.pedal;
     if (fm1_in.frames < 300u)
         return;
-    if (rest < 0)
-        rest = p;
-    d = p > rest ? p - rest : rest - p;
-    if (!down && d > 300) {
-        down = 1;
-        away_since = fm1_ms;
-        oa_dbp_key(0);                           /* LESLIE SLOW / FAST, as pad 9 */
-        ui_touched();
-    } else if (down && d < 150)
-        down = 0;
-    else if (down && fm1_ms - away_since > 5000u) {
-        rest = p;                                /* held 5 s: its rest after all (a pedal plugged in, or the other polarity) */
-        down = 0;
+    if (!smk_ped_down) {
+        if (smk_ped_rev ? raw > 700u : raw < 300u) {
+            smk_ped_down = 1;
+            if (smk_ped_fn)
+                org_sustain = 1;
+            else
+                oa_dbp_key(0);                       /* LESLIE SLOW / FAST, as pad 9 */
+            ui_touched();
+        }
+    } else if (smk_ped_rev ? raw < 300u : raw > 700u) {
+        smk_ped_down = 0;
+        if (smk_ped_fn)
+            org_sustain_up();
     }
+}
+/* at power-on, after the splash (the pedal's reading has settled; FMini-1's sus_boot): a pedal that reads pressed (raw low)
+ * is normally closed, so REVERSE; one that reads open (raw high) is NORMAL; in between the saved choice stays */
+static void smk_pedal_boot(void)
+{
+    uint32_t raw = fm1_in.pedal;
+    if (raw < 300u)
+        smk_ped_rev = 1u;
+    else if (raw > 700u)
+        smk_ped_rev = 0u;
+    smk_ped_down = 0;
+    org_sustain = 0;
 }
 
 /* --------------------------------------------------------------- buttons --- */

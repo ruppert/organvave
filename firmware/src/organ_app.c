@@ -480,10 +480,25 @@ static void oa_sv_letter(int32_t s)
  * 0xC5, the lower and pedal channels; rows 8..10 hold the CC of each patch byte (0 none) */
 #define OA_NCTL 87u                                       /* 0.18.12: + LEAKAGE (85) and CLICK (86, a virtual control: ATTACK and RELEASE CLICK together) */
 #define OA_CLICK_CC 86u                                   /* the patch bytes a CC may drive (OP_UB .. OP_XT_LEAK; OP_DRV_FAT, unused, is skipped in the list) */
+#if BOARD_SMK37
+#define OA_NROW 8u                                       /* GLOBAL on the SMK-37: MIDI SETTINGS, PEDAL FUNCTION, PEDAL POLARITY, then the FM-1's */
+#define OA_GL_OFF 2u                                     /* the rows from TUNING on sit two lower */
+#else
 #define OA_NROW 6u                                       /* (0.9.74: TUNING, TRANSPOSE, FACTORY RESET, SUPPORT ORGANVAVE from FMini-1; ABOUT last) */
+#define OA_GL_OFF 0u
+#endif
+#define OA_GL_TUNE  (1u + OA_GL_OFF)
+#define OA_GL_TRANS (2u + OA_GL_OFF)
+#define OA_GL_FR    (3u + OA_GL_OFF)
+#define OA_GL_SUP   (4u + OA_GL_OFF)
+#define OA_GL_ABT   (5u + OA_GL_OFF)
 #define OA_GL_VIS 8u                                      /* the rows on the screen (34 .. 202, the foot rule at 226); the list scrolls */
 static uint8_t oa_gl;                                     /* 0 closed, 1 GLOBAL, 2 MIDI CC, 3 ABOUT, 4 FACTORY RESET's question, 5 SUPPORT, 6 MIDI SETTINGS, 7 MIDI MONITOR */
-static uint8_t oa_gl_row;                                 /* GLOBAL: 0 MIDI SETTINGS, 1 TUNING, 2 TRANSPOSE, 3 FACTORY RESET, 4 SUPPORT, 5 ABOUT */
+static uint8_t oa_gl_row;                                 /* GLOBAL: 0 MIDI SETTINGS, then (SMK-37) 1 PEDAL FUNCTION, 2 PEDAL POLARITY, then TUNING, TRANSPOSE, FACTORY RESET, SUPPORT, ABOUT (OA_GL_*) */
+#if BOARD_SMK37
+static uint8_t smk_ped_fn;                                /* GLOBAL > PEDAL FUNCTION: 0 LESLIE (the pedal switches SLOW / FAST), 1 SUSTAIN (it holds the keys) */
+uint8_t smk_ped_rev;                                      /* GLOBAL > PEDAL POLARITY: 0 NORMAL (pressed when the jack reads low), 1 REVERSE (smk_organ.c) */
+#endif
 static uint8_t oa_ms_row;                                 /* MIDI SETTINGS (oa_gl 6): 0 MIDI IN, 1 UPPER, 2 LOWER, 3 PEDAL, 4 MIDI CC, 5 MIDI MONITOR */
 #define OA_MON_SHOW 8u                                    /* MIDI MONITOR: the lines on the screen (the monitor keeps 25: usb.c MON_N) */
 static uint32_t oa_mon_off;                               /* MIDI MONITOR: 0 = the newest at the bottom, n = n messages older */
@@ -525,6 +540,8 @@ static void oa_cfg_load(void)
 #if BOARD_SMK37
     smk_out_mode = (uint8_t)(*oa_cfg_byte(7, 11) > 2u ? 0u : *oa_cfg_byte(7, 11));
     smk_out_ch = (uint8_t)(*oa_cfg_byte(7, 12) > 15u ? 0u : *oa_cfg_byte(7, 12));
+    smk_ped_fn = *oa_cfg_byte(7, 13) == 1u ? 1u : 0u;      /* PEDAL FUNCTION, PEDAL POLARITY: 1 or 0; erased (0xFF): LESLIE, NORMAL */
+    smk_ped_rev = *oa_cfg_byte(7, 14) == 1u ? 1u : 0u;
     fm_midi_src = 0;                                  /* SMK-37: MIDI IN is USB, always */
 #endif
     for (i = 0; i < 12u * 9u; i++)                       /* the drawbar presets: the factory ones, or those stored over them (0.9.72) */
@@ -562,6 +579,8 @@ static void oa_cfg_save(void)
 #if BOARD_SMK37
     *oa_cfg_byte(7, 11) = smk_out_mode;
     *oa_cfg_byte(7, 12) = smk_out_ch;
+    *oa_cfg_byte(7, 13) = smk_ped_fn;
+    *oa_cfg_byte(7, 14) = smk_ped_rev;
 #endif
     for (i = 0; i < OA_NCTL; i++)
         *oa_cfg_byte(8u + i / 32u, i) = oa_ccmap[i];
@@ -728,7 +747,12 @@ static uint8_t oa_gl_back(uint8_t g)                  /* GLO goes back one level
 }
 static void scr_global(void)
 {
+#if BOARD_SMK37
+    static const char *const GL_LB[OA_NROW] = {"MIDI SETTINGS", "PEDAL FUNCTION", "PEDAL POLARITY", "TUNING", "TRANSPOSE",
+                                               "FACTORY RESET", "SUPPORT ORGANVAVE", "ABOUT"};
+#else
     static const char *const GL_LB[OA_NROW] = {"MIDI SETTINGS", "TUNING", "TRANSPOSE", "FACTORY RESET", "SUPPORT ORGANVAVE", "ABOUT"};
+#endif
     char b[8];
     uint32_t r;
     if (oa_gl_row < oa_gl_top)                            /* the row chosen stays on the screen */
@@ -738,13 +762,19 @@ static void scr_global(void)
     header("GLOBAL", "");
     for (r = oa_gl_top; r < oa_gl_top + OA_GL_VIS && r < OA_NROW; r++) {
         const char *v = ">";
-        if (r == 1u) {
+        if (r == OA_GL_TUNE) {
             fmt_int(b, (int32_t)oa_tune);
             v = b;
-        } else if (r == 2u) {
+        } else if (r == OA_GL_TRANS) {
             oa_gl_signed(b, glo_transpose);
             v = b;
         }
+#if BOARD_SMK37
+        else if (r == 1u)
+            v = smk_ped_fn ? "SUSTAIN" : "LESLIE";
+        else if (r == 2u)
+            v = smk_ped_rev ? "REVERSE" : "NORMAL";
+#endif
         oa_gl_line((int32_t)(34u + 24u * (r - oa_gl_top)), GL_LB[r], v, oa_gl_row == r);
     }
     oa_scrollbar(oa_gl_top, OA_GL_VIS, OA_NROW, 230, 30, 190);
@@ -1972,6 +2002,7 @@ static uint32_t oa_signature(void)
 #if BOARD_SMK37
     h = (h ^ (oa_mv_on() ? 0x80000000u | oa_mv_val() : 0u)) * 16777619u;   /* (the MASTER VOLUME pop-up) */
     h = (h ^ smk_out_mode ^ (uint32_t)smk_out_ch << 2) * 16777619u;   /* 0.18.20: MIDI OUT and MIDI OUT CH redraw as they change */
+    h = (h ^ smk_ped_fn ^ (uint32_t)smk_ped_rev << 1) * 16777619u;   /* the PEDAL rows redraw as they change */
     h = (h ^ smk_sig()) * 16777619u;                      /* the diagnostics page: every frame while it is open */
 #endif
     return h;
@@ -2130,7 +2161,7 @@ static void oa_buttons(uint32_t pressed)
     }
     if (oa_gl == 5u && pressed) {                         /* SUPPORT: any key goes back to GLOBAL, its row */
         oa_gl = 1;
-        oa_gl_row = 4;
+        oa_gl_row = OA_GL_SUP;
         return;
     }
     if (oa_gl == 4u && pressed) {                         /* FACTORY RESET's question: SAVE on YES resets; any other key goes back */
@@ -2140,7 +2171,7 @@ static void oa_buttons(uint32_t pressed)
             return;
         }
         oa_gl = 1;
-        oa_gl_row = 3;
+        oa_gl_row = OA_GL_FR;
         return;
     }
     if ((pressed >> panel.btn[B_ARP]) & 1u) {             /* ARP: DRAWBAR PRESET MODE, open or closed (0.9.32) */
@@ -2445,26 +2476,32 @@ static void oa_input(void)
                 int32_t d = s > 0 ? 1 : -1;
                 if (oa_gl_row == 0u)
                     oa_gl = 6;                            /* MIDI SETTINGS */
-                else if (oa_gl_row == 1u) {               /* TUNING: 410 .. 470 Hz, 1 Hz a click */
+#if BOARD_SMK37
+                else if (oa_gl_row == 1u) {               /* PEDAL FUNCTION: LESLIE, SUSTAIN */
+                    smk_ped_fn ^= 1u;
+                    oa_cfg_dirty = 1;
+                    ui.force = 1;
+                } else if (oa_gl_row == 2u) {             /* PEDAL POLARITY: NORMAL, REVERSE */
+                    smk_ped_rev ^= 1u;
+                    oa_cfg_dirty = 1;
+                    ui.force = 1;
+                }
+#endif
+                else if (oa_gl_row == OA_GL_TUNE) {       /* TUNING: 410 .. 470 Hz, 1 Hz a click */
                     oa_tune = (uint32_t)clamp((int32_t)oa_tune + d, 410, 470);
                     org_set_tuning(oa_tune);
                     oa_cfg_dirty = 1;
                     ui.force = 1;
-                } else if (oa_gl_row == 2u) {             /* TRANSPOSE: -12 .. +12 semitones on the keys */
+                } else if (oa_gl_row == OA_GL_TRANS) {    /* TRANSPOSE: -12 .. +12 semitones on the keys */
                     glo_transpose = clamp(glo_transpose + d, -12, 12);
                     panic_req |= 1u;                      /* the notes held now sound elsewhere: none may hang */
                     oa_cfg_dirty = 1;
                     ui.force = 1;
-                } else if (oa_gl_row == 2u) {             /* TRANSPOSE: -12 .. +12 semitones on the keys */
-                    glo_transpose = clamp(glo_transpose + d, -12, 12);
-                    panic_req |= 1u;                      /* the notes held now sound elsewhere: none may hang */
-                    oa_cfg_dirty = 1;
-                    ui.force = 1;
-                } else if (oa_gl_row == 3u) {             /* FACTORY RESET: its question, NO first */
+                } else if (oa_gl_row == OA_GL_FR) {       /* FACTORY RESET: its question, NO first */
                     oa_gl = 4;
                     oa_fr_yes = 0;
                     ui.force = 1;
-                } else if (oa_gl_row == 4u)
+                } else if (oa_gl_row == OA_GL_SUP)
                     oa_gl = 5;                            /* SUPPORT ORGANVAVE: the QR code screen */
                 else
                     oa_gl = 3;                            /* ABOUT */
@@ -2521,7 +2558,7 @@ static void oa_input(void)
             (void)panel_enc(EN_SELECT);
             if (panel_enc(EN_ALGO) != 0) {
                 oa_gl = 1;
-                oa_gl_row = 4;
+                oa_gl_row = OA_GL_SUP;
             }
         } else if (panel_enc(EN_SELECT) != 0 || panel_enc(EN_ALGO) != 0)   /* ABOUT: either encoder goes back */
             oa_gl = 1;

@@ -324,6 +324,62 @@ int main(void)
         smk_out_ch = 0;
     }
 
+    /* GLOBAL > PEDAL POLARITY and PEDAL FUNCTION (0.19.0 / 1.1.0): the boot test sets the polarity from the pedal's reading
+     * at power-on (FMini-1's sus_boot); SUSTAIN holds a key's release while the pedal is down */
+    {
+        fm1_in.pedal = 1023;
+        smk_ped_rev = 0;
+        smk_pedal_boot();
+        bad += check("boot: the pedal reads open: NORMAL", smk_ped_rev == 0);
+        fm1_in.pedal = 10;
+        smk_pedal_boot();
+        bad += check("boot: the pedal reads pressed: REVERSE", smk_ped_rev == 1);
+        fm1_in.pedal = 500;
+        smk_pedal_boot();
+        bad += check("boot: in between the saved choice stays", smk_ped_rev == 1);
+        smk_ped_rev = 0;
+        fm1_in.pedal = 1023;
+        frame();
+        oa_gl = 1;                               /* GLOBAL: PEDAL POLARITY is row 2 (ALGORITHM turns it) */
+        oa_gl_row = 2;
+        host_enc[panel.enc[EN_ALGO]] = 1;
+        oa_input();
+        oa_input();
+        bad += check("GLOBAL: PEDAL POLARITY turns to REVERSE", smk_ped_rev == 1 && oa_gl_row == 2);
+        host_enc[panel.enc[EN_ALGO]] = -1;
+        oa_input();
+        oa_input();
+        bad += check("  .. and back to NORMAL", smk_ped_rev == 0);
+        oa_gl = 0;
+        /* the LESLIE function: a press switches the Leslie, the keys are not held (the lowest key sounds organ key 12: the octave) */
+        smk_ped_fn = 0;
+        ext(0, 90);
+        fm1_in.pedal = 10;
+        frame();
+        fm1_in.pedal = 1023;
+        frame();
+        ext(0, 0);
+        bad += check("PEDAL FUNCTION LESLIE: the key is let go at once (the pedal holds nothing)", !org.keys[12]);
+        /* the SUSTAIN function: the pedal holds the keys' releases */
+        smk_ped_fn = 1;
+        ext(0, 90);
+        fm1_in.pedal = 10;
+        frame();
+        ext(0, 0);
+        bad += check("SUSTAIN, pedal down: the key's release waits", org.keys[12] && org_sustain);
+        ext(0, 90);
+        ext(0, 0);
+        bad += check("  .. pressed and let go again while down: still waiting", org.keys[12]);
+        fm1_in.pedal = 1023;
+        frame();
+        bad += check("  .. pedal up: the key goes up", !org.keys[12] && !org_sustain);
+        fm1_in.pedal = 10;
+        frame();
+        fm1_in.pedal = 1023;
+        frame();
+        smk_ped_fn = 0;
+    }
+
     printf("%s\n", bad ? "SMK ORGAN TEST FAILED" : "smk organ test passed");
     /* 0.18.10: SAVE is SEQ REC (matrix id 17); BT is REC (id 11), no function */
     bad += !(panel.btn[B_SAVE] == 17 && panel.btn[B_REC] == 11);

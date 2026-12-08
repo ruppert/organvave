@@ -966,17 +966,41 @@ static void org_block(struct track *t)          /* audio path, before the render
         org.vamp2[2] = (uint8_t)org_ci(OP_SC_V3, org_patch[OP_SC_V3]);
     }
 }
+/* SUSTAIN (SMK-37, GLOBAL > PEDAL FUNCTION: SUSTAIN; smk_organ.c): while the pedal holds (org_sustain), a key's release
+ * waits; the key goes up when the pedal does, unless it was pressed again. The keys only: MIDI's notes and CC pass by org_key */
+uint8_t org_sustain;
+static uint8_t org_sus_pend[ORG_NKEY];          /* 1: the key was let go while the pedal held */
 static void org_note(uint32_t note, uint32_t on)
 {
-    if (note >= 36u && note <= 96u)
-        org_key(note - 36u, on);
+    if (note >= 36u && note <= 96u) {
+        uint32_t k = note - 36u;
+        if (!on && org_sustain) {
+            org_sus_pend[k] = 1;
+            return;
+        }
+        org_sus_pend[k] = 0;
+        org_key(k, on);
+    }
+}
+/* the pedal is up: the keys it held let go */
+static void org_sustain_up(void)
+{
+    uint32_t k;
+    org_sustain = 0;
+    for (k = 0; k < ORG_NKEY; k++)
+        if (org_sus_pend[k]) {
+            org_sus_pend[k] = 0;
+            org_key(k, 0);
+        }
 }
 static void org_all_off(void)
 {
     uint32_t k;
-    for (k = 0; k < ORG_NKEY; k++)
+    for (k = 0; k < ORG_NKEY; k++) {
+        org_sus_pend[k] = 0;
         if (org.keys[k])
             org_key(k, 0);
+    }
 }
 /* the part's block: out[] (cleared by the caller) gets the organ, half setBfree's scale (one key at 888000000 peaks
  * near 46000, about one FMUG voice); returns 1 while anything sounds */
