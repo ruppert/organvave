@@ -172,7 +172,7 @@ static uint32_t fl_jedec_ram(void) { return 0x856014u; }
 #if BOARD_SMK37
 #include "fm1_flash_map.h"                              /* (the SMK's store layout; FL_JEDEC_OK) */
 #else
-#define FL_JEDEC_OK(id) ((id) == 0x856014u)                          /* as hal/fm1_flash_map.h (FM-1; the SMK-37 port) */
+#define FL_JEDEC_OK(id) ((id) == 0x856014u || (id) == 0xB36014u)     /* as hal/fm1_flash_map.h (FM-1; the SMK-37 port) */
 #endif
 #include "../firmware/src/storage.c"
 #include "../firmware/src/ui.c"

@@ -230,7 +230,7 @@ static uint32_t fl_jedec_ram(void) { return 0x856014u; }             /* the FM-1
 #define FL_STOCKTAG_LO 0x000EA000u
 #define FL_STOCKTAG_OFF 0x000EAFF8u
 #else
-#define FL_JEDEC_OK(id) ((id) == 0x856014u)                          /* as hal/fm1_flash_map.h (FM-1) */
+#define FL_JEDEC_OK(id) ((id) == 0x856014u || (id) == 0xB36014u)     /* as hal/fm1_flash_map.h (FM-1: P25Q80, UC25HQ80) */
 #define FM1_OCT_BOTH 3u                                              /* OCT- + OCT+, as hal/fm1_input.h (FM-1) */
 #endif
 #include "../../firmware/src/storage.c"

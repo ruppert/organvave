@@ -42,6 +42,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
     }
     return 0;
 }
+#include "../firmware/hal/fm1_flash_map.h"              /* FL_JEDEC_OK: the FM-1's flash ids (0.12 .. 1.0: the P25Q80 and the UC25HQ80) */
 #include "../firmware/src/storage.c"
 
 static int check(const char *what, int ok)
@@ -57,6 +58,8 @@ int main(void)
     memset(nor, 0xFF, sizeof nor);
     memset(a, 'A', sizeof a);
     memset(b, 'B', sizeof b);
+    bad += check("FL_JEDEC_OK (FM-1): the P25Q80 and the UC25HQ80, no other part", FL_JEDEC_OK(0x856014u) && FL_JEDEC_OK(0xB36014u) &&
+                 !FL_JEDEC_OK(0u) && !FL_JEDEC_OK(0xEB6014u));
     bad += check("empty flash loads nothing", st_load(OBJ_UPRESET0, got, sizeof got) < 0);
     bad += check("save A", st_save(OBJ_UPRESET0, a, sizeof a) == 0);
     n = st_load(OBJ_UPRESET0, got, sizeof got);
