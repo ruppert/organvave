@@ -63,7 +63,7 @@ def effects(p, fx):
         p[OP_ROT_HORN] = 0 if horn == "normal" else 1
         p[OP_ROT_MIC] = (180 - width) // 30
         p[OP_ROT_BAL] = 4 + int(round(hdb / 1.5))
-    if "vib" in fx:                                       # 0.18.22: the scanner's selector (OP_VIB 33): VIB1..3 = 1..3, CHO1..3 = 4..6
+    if "vib" in fx:                                       # 0.18.21: the scanner's selector (OP_VIB 33): VIB1..3 = 1..3, CHO1..3 = 4..6
         assert fx["vib"] in ("VIB1", "VIB2", "VIB3", "CHO1", "CHO2", "CHO3")
         p[OP_VIB] = ("VIB1", "VIB2", "VIB3", "CHO1", "CHO2", "CHO3").index(fx["vib"]) + 1
     if "drv" in fx:
@@ -72,7 +72,7 @@ def effects(p, fx):
         # and "distortion" DISTORTION. Its gain_db (2 dB steps re the old setBfree default) maps to the 0..10 knob (approximate:
         # 4 is the middle; TUBE DRIVE's knob follows its distortion since 0.9.30: 2.0 about 3 %, 4.0 about 7.5 %, 5.0 10 %)
         assert (gdb is None or -12 <= gdb <= 12) and typ in ("distortion", "tube") and -4 <= tone <= 4 and -8 <= odb <= 8 and odb % 2 == 0
-        # 0.18.22: gdb None is GAIN 0 %, the drive's bypass (the type and tone are still written)
+        # 0.18.21: gdb None is GAIN 0 %, the drive's bypass (the type and tone are still written)
         p[OP_DRV_GAIN] = 0 if gdb is None else max(10, min(100, 10 * (4 + int(round(gdb / 2)))))   # tenths (0.9.25)
         p[OP_DRV_TYPE] = 3 if typ == "distortion" else 2
         # 0.9.44: the bank's tone (-4 dark .. +4 bright) is the TREBLE, as the firmware moves an old TONE (org_sanitize)

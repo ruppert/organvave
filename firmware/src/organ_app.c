@@ -33,7 +33,7 @@ static void smk_btn_leds(void);
 #define C_DIM    RGB565(0x8c, 0x82, 0x72)
 #define C_ORANGE RGB565(0xff, 0x6a, 0x13)
 #define C_AMBER  RGB565(0xff, 0xb3, 0x4a)
-#define C_SET    RGB565(0xe8, 0xdc, 0xc4)               /* 0.18.22: the configured vibrato position with the scanner off (cream, brighter than C_DIM) */
+#define C_SET    RGB565(0xe8, 0xdc, 0xc4)               /* 0.18.21: the configured vibrato position with the scanner off (cream, brighter than C_DIM) */
 #define C_RED    RGB565(0xd6, 0x38, 0x2b)
 #define C_CHR_HI RGB565(0xe6, 0xe2, 0xda)
 #define C_CHR    RGB565(0xa8, 0xa3, 0x9a)
@@ -1718,7 +1718,7 @@ static void scr_home(void)
         int32_t a = j * 60;
         lx = HU10(2015) + home_sin(a) * 14 / 1000 - 6;
         ly = HU(417) + R1_DY - home_cos(a) * 14 / 1000 - 4;
-        /* 0.18.22 (owner): the configured position shows always: amber when the scanner is on, cream when it is off */
+        /* 0.18.21 (owner): the configured position shows always: amber when the scanner is on, cream when it is off */
         ctext(lx + 6, ly, &AF_X, ROT_POS[j], j == (int32_t)pos ? (lit ? C_AMBER : C_SET) : RGB565(0xff, 0xff, 0xff), RGB565(0x10, 0x10, 0x10));
     }
     disc(HU10(2015), HU(417) + R1_DY, 8, RGB565(0x11, 0x11, 0x11));
