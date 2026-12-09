@@ -9,9 +9,9 @@ consoles (nine drawbars, percussion, scanner vibrato / chorus, a valve-style pre
 **Status: v0.1.0, the first organ.** The firmware now plays one instrument: the upper manual's nine drawbars on setBfree's
 tone generator (the tonewheels, the key click, the crosstalk and the temperaments), with eight factory patches and the
 drawbar page. Percussion, vibrato, the rotary, the lower manual and the pedals come in the milestones below. Nothing here
-has been tested on a real FM-1 yet. Do not install it unless you know how to recover an FM-1 (see [BUILDING.md](BUILDING.md)).
+has been tested on a real FM-1 by the owner. Do not install it unless you know how to recover an FM-1 (see [BUILDING.md](BUILDING.md)).
 
-**M-Vave SMK-37:** see [SMK-37 instructions](SMK37.md) (branch `organvave-37`, beta, not yet tested on a unit).
+**M-Vave SMK-37:** see [SMK-37 instructions](SMK37.md) (branch `organvave-37`, beta; tested on a real unit by the owner).
 
 ## Plan
 
@@ -66,4 +66,4 @@ them, and uses no other trademarks in its names.
 - **Pages**: EDIT walks the drawbar pages (UPPER, then LOWER with the PEDAL's two bars: 16' and 8', as on the console). The FX button walks PERC & VIB, ROTARY, DRIVE, REVERB, DELAY, EQ and back home.
 - **Editing**: on every page SELECT picks an item (it is lit) and ALGORITHM changes it (clockwise: more). The knobs 1 to 4 still go straight to the first four items (on the drawbar pages: to the picked bar and the three after it). The ROTARY page has the Leslie's every setting and scrolls: rotary on or off, model, horn, speed, width, horn level, the horn's and the drum's slow and fast speeds and the two rotors' acceleration times. DRIVE has TYPE (DISTORTION: the preamp, or TUBE: a valve's soft saturation), GAIN, TONE and OUTPUT.
 - **Overload**: if the CPU runs late the footer of every page reads "CPU HIGH", the delay is switched off for 2 s (re-armed while the overload lasts) and the oldest held key is let go, one per request, never the last. The rotary and the drive are not touched.
-- Nothing here has been tested on a real FM-1.
+- Tested on a real FM-1 and a real SMK-37 by the owner.

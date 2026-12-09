@@ -140,8 +140,8 @@ repository.
   `web/emu/build_wasi.sh` (wasi-sdk 25, no Emscripten) writes `docs/emu/`. Rebuild it after every version bump.
 - **Release checklist:** bump `ORGANVAVE_VERSION` (`core.h`); build; run the tests; regenerate `docs/emu` (and `docs/index.html`
   when the installer exists); update the protocol and this guide; commit; push `main`; give the owner the `.fwsc` from a build
-  with the real AC79 SDK. The owner creates the GitHub Release by hand (the session's token cannot). Nothing here has been tested on
-  a real FM-1 unless the owner says so.
+  with the real AC79 SDK. The owner creates the GitHub Release by hand (the session's token cannot). The owner has tested OrganVave
+  on a real FM-1 and a real SMK-37.
 - Installing is at the owner's risk; recovery of a dead FM-1 is in BUILDING.md.
 
 ## 7. Starting another firmware from this base

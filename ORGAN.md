@@ -262,8 +262,7 @@ standard libraries, Pd's standard objects or Csound's opcodes.
   the trims hold the dry level on an organ-like chord at that level, +1 % a unit (+10 % at 10.0). Every shift rounds to the nearest:
   with TUBE DRIVE's trim at 39x at GAIN 0.1, truncation was a DC of 9 %. TONE (until 0.9.43): dark (a low-pass, 1.5 kHz to 5.2 kHz) or bright (a
   2 kHz-pivot treble lift); OUTPUT +-8 dB. Cost: 90 loop instructions a block (78 before 0.9.30: the rounding and the DC blocker). Known: well under the organ's level (a single
-  drawbar's note) DISTORTION, which compresses, is about 10 dB louder than TUBE DRIVE. Nothing here is tested on a real FM-1, and the
-  sound has not been listened to.
+  drawbar's note) DISTORTION, which compresses, is about 10 dB louder than TUBE DRIVE. OrganVave has been tested on a real FM-1 by the owner.
   **(owner, 0.9.41) Four more types**, on `dr_chain2` (the same steps plus a cathode shelf, a dry share into the clipper, the grid's
   bias shift, the DC blocker at the type's own corner and a fixed low-pass; 142 loop instructions), each on TUBE DRIVE's
   exponential law scaled to its own top: **SOFT TUBE** (byte 4: a gentle triode-like curve, the positive half bending first, mostly

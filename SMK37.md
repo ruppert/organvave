@@ -5,8 +5,8 @@ unchanged (byte for byte); everything for the SMK-37 is behind `BOARD_SMK37`. Th
 [genkigenki/fm1-to-smk37](https://github.com/genkigenki/fm1-to-smk37) and carries its board layer (the SMK-37 target of
 genkigenki/Felucca); the decisions for each control are in [smk37-port.yaml](smk37-port.yaml).
 
-**Not yet tested on a real SMK-37.** The board layer was verified on an SMK-37 Pro by its author; the organ's mapping
-on top of it has only been tested on the host (`tests/smk_organ_test.c`).
+**Tested on a real SMK-37 by the owner.** The board layer was verified on an SMK-37 Pro by its author; the organ's mapping
+on top of it is also covered on the host (`tests/smk_organ_test.c`).
 
 ## Supported models
 

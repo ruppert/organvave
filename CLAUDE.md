@@ -15,7 +15,7 @@ toolchain setup.
 ## Working with the owner
 
 - The owner writes Portuguese (pt-BR): answer in Portuguese. Code, comments, commit messages and documents are English.
-- Nothing here has been tested on a real FM-1 unless the owner says so. Say it in the closing message of any firmware change.
+- The owner has tested OrganVave on a real FM-1 and a real SMK-37. Do not claim a change works on hardware unless the owner reports it.
 - When something ships, remind the owner: the site publishes the firmware package the Installer workflow builds, so a push
   to `main` puts the new package on the site; GitHub Releases are created by the owner by hand (the session's API returns 403).
 - Commit trailers, on every commit: the `Co-Authored-By` and `Claude-Session` lines the session's reminder gives.
