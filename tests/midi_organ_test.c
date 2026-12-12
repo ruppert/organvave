@@ -235,6 +235,35 @@ int main(void)
     check("  .. released: nothing", org_patch[OP_ROT_SPEED] == 1);
     cc(0, 64, 127); step();
     check("  .. pressed again: SLOW goes to FAST", org_patch[OP_ROT_SPEED] == 2);
+    /* the split on the keys (1.1.1): the FM-1's and the SMK-37's keys (org_note, voice.c) split as the MIDI notes do */
+    org_all_off();
+    org_patch[OP_SPLIT] = 1;
+    org_patch[OP_SPLIT_PT] = 0;                      /* G3 (55) */
+    org_note(48, 1); org_note(60, 1);
+    check("KEYS split on: C3 (48) below G3 plays the lower manual and the pedals, not the upper",
+          !org.keys[12] && org.keys[64 + 12] && org.keys[128 + 24] && org.keys[24] && down() == 3u);
+    org_note(48, 0); org_note(60, 0);
+    check("  .. the key-offs release them", down() == 0u);
+    org_note(55, 1);
+    check("  .. G3 and above stay on the upper manual", org.keys[19] && !org.keys[64 + 19] && down() == 1u);
+    org_note(55, 0);
+    org_patch[OP_SPLIT] = 0;
+    org_note(48, 1);
+    check("KEYS split off: C3 plays the upper manual", org.keys[12] && !org.keys[64 + 12] && down() == 1u);
+    org_note(48, 0);
+    org_patch[OP_SPLIT] = 1;
+    org_note(48, 1);
+    org_patch[OP_SPLIT] = 0;
+    org_note(48, 0);
+    check("  .. the split switched off while held: its release still reaches the lower manual", down() == 0u);
+    org_patch[OP_SPLIT] = 1;
+    org_sustain = 1;
+    org_note(48, 1); org_note(48, 0);
+    check("KEYS split and SUSTAIN: the pedal holds the split's note", org.keys[64 + 12] && org.keys[128 + 24]);
+    org_sustain_up();
+    check("  .. pedal up: released", down() == 0u);
+    org_patch[OP_SPLIT] = 0;
+    org_all_off();
     printf("%s\n", bad ? "MIDI ORGAN TEST FAILED" : "midi organ test passed");
     return bad != 0;
 }

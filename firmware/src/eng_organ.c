@@ -966,41 +966,81 @@ static void org_block(struct track *t)          /* audio path, before the render
         org.vamp2[2] = (uint8_t)org_ci(OP_SC_V3, org_patch[OP_SC_V3]);
     }
 }
-/* SUSTAIN (SMK-37, GLOBAL > PEDAL FUNCTION: SUSTAIN; smk_organ.c): while the pedal holds (org_sustain), a key's release
- * waits; the key goes up when the pedal does, unless it was pressed again. The keys only: MIDI's notes and CC pass by org_key */
+/* THE NOTES (1.1.1): the keys of the FM-1 and the SMK-37 (voice.c trk_note_on / trk_note_off) and the split. A note is the
+ * upper manual's key (36..96); with OP_SPLIT on and the note under SPLIT POINT it is the lower manual's key and the pedal's
+ * (the same keys MIDI plays in midi_control.c org_midi_note). org_ph_low marks the notes that sound there.
+ * SUSTAIN (SMK-37, GLOBAL > PEDAL FUNCTION: SUSTAIN; smk_organ.c): while the pedal holds (org_sustain) a note's release waits
+ * (org_sus_pend) and goes up with the pedal. MIDI notes do not pass here, so the pedal does not hold them. */
 uint8_t org_sustain;
-static uint8_t org_sus_pend[ORG_NKEY];          /* 1: the key was let go while the pedal held */
+static uint32_t org_ph_low[4];                  /* bit note: the split's note, sounding on the lower manual and the pedal */
+static uint32_t org_sus_pend[4];                /* bit note: let go while the pedal held */
+static uint32_t org_bit_get(const uint32_t *b, uint32_t n)
+{
+    return (b[n >> 5] >> (n & 31u)) & 1u;
+}
+static void org_bit_set(uint32_t *b, uint32_t n, uint32_t v)
+{
+    if (v)
+        b[n >> 5] |= 1u << (n & 31u);
+    else
+        b[n >> 5] &= ~(1u << (n & 31u));
+}
+static void org_split_keys(uint32_t note, uint32_t on)  /* the lower manual's key, and the pedal's under 56 (org_key_of) */
+{
+    org_key(64u + note - 36u, on);
+    if (note < 56u)
+        org_key(128u + note - 24u, on);
+}
+static void org_press(uint32_t note)
+{
+    if (org_patch[OP_SPLIT] && note < 36u + org_ci(OP_SPLIT_PT, org_patch[OP_SPLIT_PT])) {
+        org_bit_set(org_ph_low, note, 1u);
+        org_split_keys(note, 1u);
+    } else
+        org_key(note - 36u, 1u);
+}
+static void org_let_go(uint32_t note)           /* whichever keys the note sounds on, the split's or the upper manual's */
+{
+    if (org_bit_get(org_ph_low, note)) {
+        org_bit_set(org_ph_low, note, 0u);
+        org_split_keys(note, 0u);
+    } else
+        org_key(note - 36u, 0u);
+}
 static void org_note(uint32_t note, uint32_t on)
 {
-    if (note >= 36u && note <= 96u) {
-        uint32_t k = note - 36u;
-        if (!on && org_sustain) {
-            org_sus_pend[k] = 1;
-            return;
-        }
-        org_sus_pend[k] = 0;
-        org_key(k, on);
-    }
+    if (note < 36u || note > 96u)
+        return;
+    org_bit_set(org_sus_pend, note, 0u);
+    if (on) {
+        org_let_go(note);                       /* down again: the sound before goes up first */
+        org_press(note);
+    } else if (org_sustain)
+        org_bit_set(org_sus_pend, note, 1u);
+    else
+        org_let_go(note);
 }
-/* the pedal is up: the keys it held let go */
+/* the pedal is up: the notes it held let go */
 static void org_sustain_up(void)
 {
-    uint32_t k;
+    uint32_t n;
     org_sustain = 0;
-    for (k = 0; k < ORG_NKEY; k++)
-        if (org_sus_pend[k]) {
-            org_sus_pend[k] = 0;
-            org_key(k, 0);
+    for (n = 36u; n <= 96u; n++)
+        if (org_bit_get(org_sus_pend, n)) {
+            org_bit_set(org_sus_pend, n, 0u);
+            org_let_go(n);
         }
 }
 static void org_all_off(void)
 {
     uint32_t k;
-    for (k = 0; k < ORG_NKEY; k++) {
+    for (k = 0; k < 4u; k++) {
         org_sus_pend[k] = 0;
+        org_ph_low[k] = 0;
+    }
+    for (k = 0; k < ORG_NKEY; k++)
         if (org.keys[k])
             org_key(k, 0);
-    }
 }
 /* the part's block: out[] (cleared by the caller) gets the organ, half setBfree's scale (one key at 888000000 peaks
  * near 46000, about one FMUG voice); returns 1 while anything sounds */
