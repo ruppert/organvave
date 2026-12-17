@@ -287,7 +287,7 @@ static void params(void)
             const org_adv_t *a = &ORG_ADV[i];
             ok &= v[a->op] == a->n - 1u && org_bi(a->op, org_ci(a->op, 5u % a->n)) == 5u % a->n && org_ci(a->op, 0) == a->d;
         }
-        for (i = OP_ROT_DDEC + 1; i < ORG_PSIZE; i++)        /* (0.13.0: 93 is the mic distance, 0..1; 94 and 95 the decelerations, 0..8; no byte left over) */
+        for (i = OP_ROT_DDEC + 1; i < OP_OCT_LO; i++)        /* (0.13.0: 93 is the mic distance, 0..1; 94 and 95 the decelerations, 0..8; 96 and 97 are the octaves, in the table) */
             ok &= v[i] == 0;
         ok &= v[OP_DRV_TREB] == 10 && v[OP_DRV_MID] == 10 && v[OP_DRV_BASS] == 10 && v[OP_DRV_TONE] == 0 && v[OP_ROT_MICD] == 1 && v[OP_ROT_HDEC] == 8 && v[OP_ROT_DDEC] == 8;
         check("every ADVANCED EDIT byte: its range is N - 1, byte 0 is the default index, the coding round-trips; the bytes after the record are 0", ok);

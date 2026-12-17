@@ -239,30 +239,81 @@ int main(void)
     org_all_off();
     org_patch[OP_SPLIT] = 1;
     org_patch[OP_SPLIT_PT] = 0;                      /* G3 (55) */
-    org_note(48, 1); org_note(60, 1);
+    org_note(48, 1, song.octave); org_note(60, 1, song.octave);
     check("KEYS split on: C3 (48) below G3 plays the lower manual and the pedals, not the upper",
           !org.keys[12] && org.keys[64 + 12] && org.keys[128 + 24] && org.keys[24] && down() == 3u);
-    org_note(48, 0); org_note(60, 0);
+    org_note(48, 0, song.octave); org_note(60, 0, song.octave);
     check("  .. the key-offs release them", down() == 0u);
-    org_note(55, 1);
+    org_note(55, 1, song.octave);
     check("  .. G3 and above stay on the upper manual", org.keys[19] && !org.keys[64 + 19] && down() == 1u);
-    org_note(55, 0);
+    org_note(55, 0, song.octave);
     org_patch[OP_SPLIT] = 0;
-    org_note(48, 1);
+    org_note(48, 1, song.octave);
     check("KEYS split off: C3 plays the upper manual", org.keys[12] && !org.keys[64 + 12] && down() == 1u);
-    org_note(48, 0);
+    org_note(48, 0, song.octave);
     org_patch[OP_SPLIT] = 1;
-    org_note(48, 1);
+    org_note(48, 1, song.octave);
     org_patch[OP_SPLIT] = 0;
-    org_note(48, 0);
+    org_note(48, 0, song.octave);
     check("  .. the split switched off while held: its release still reaches the lower manual", down() == 0u);
     org_patch[OP_SPLIT] = 1;
     org_sustain = 1;
-    org_note(48, 1); org_note(48, 0);
+    org_note(48, 1, song.octave); org_note(48, 0, song.octave);
     check("KEYS split and SUSTAIN: the pedal holds the split's note", org.keys[64 + 12] && org.keys[128 + 24]);
-    org_sustain_up();
+    org_sustain_up(song.octave);
     check("  .. pedal up: released", down() == 0u);
     org_patch[OP_SPLIT] = 0;
+    org_all_off();
+    /* 0.19.0: the octaves. UPPER is song.octave (OCT- / OCT+, -3 .. +3); LOWER and PEDAL are patch bytes (index 3 = 0).
+     * They apply to the keys (MIDI and the keyboard alike: the same org_manual_key) and to the split's notes */
+    song.octave = 1;
+    on(0, 48); step();
+    check("OCTAVES: UPPER +1: ch 1 C3 (48) sounds the upper key of C4 (24), not C3 (12)", org.keys[24] && !org.keys[12] && down() == 1u);
+    off(0, 48); step();
+    song.octave = -3;
+    on(0, 60); step();
+    check("  .. at -3, a note whose octave goes under the manual's range sounds nothing", down() == 0u);
+    off(0, 60); step();
+    song.octave = 0;
+    org_patch[OP_OCT_LO] = (uint8_t)org_bi(OP_OCT_LO, 4);      /* +1 */
+    org_patch[OP_OCT_PED] = (uint8_t)org_bi(OP_OCT_PED, 2);    /* -1 */
+    on(1, 48); on(2, 48); step();
+    check("OCTAVES: LOWER +1 and PEDAL -1 on channels 2 and 3: C3 plays the lower key of C4 (88) and the pedal of C2 (140)",
+          org.keys[88] && org.keys[140] && down() == 2u);
+    off(1, 48); off(2, 48); step();
+    org_patch[OP_SPLIT] = 1;
+    on(0, 48); step();
+    check("OCTAVES split: the upper channel's C3 below SPLIT POINT plays the lower (+1) and the pedals (-1), not the upper",
+          org.keys[88] && org.keys[140] && !org.keys[12] && down() == 2u);
+    off(0, 48); step();
+    org_patch[OP_SPLIT] = 0;
+    org_patch[OP_OCT_LO] = (uint8_t)org_bi(OP_OCT_LO, 3);
+    org_patch[OP_OCT_PED] = (uint8_t)org_bi(OP_OCT_PED, 3);
+    check("  .. the octave bytes read 0 as the default (index 3)", org_ci(OP_OCT_LO, org_patch[OP_OCT_LO]) == 3u && org_ci(OP_OCT_PED, org_patch[OP_OCT_PED]) == 3u);
+    {   /* the PRESET SETTINGS row (3 = UPPER OCTAVE): its value text and its step, clamped at -3 .. +3 */
+        oa_val_t v;
+        oa_adj_adv(3u, 1);
+        oa_val_adv(3u, &v);
+        check("OCTAVES: the UPPER OCTAVE row shows +1 and OCT+ / OCT- and the row move the same song.octave", song.octave == 1 && strcmp(v.t, "+1") == 0);
+        oa_adj_adv(3u, -9);
+        oa_val_adv(3u, &v);
+        check("  .. the row clamps at -3", song.octave == -3 && strcmp(v.t, "-3") == 0);
+        oa_adj_adv(3u, 20);
+        check("  .. and at +3", song.octave == 3);
+        song.octave = 0;
+        org_patch[OP_OCT_LO] = 0; org_patch[OP_OCT_PED] = 0;
+        oa_adj_adv(4u, 2);                                   /* LOWER OCTAVE row: +2 */
+        oa_val_adv(4u, &v);
+        check("OCTAVES: the LOWER OCTAVE row: +2, then clamped at +3 and at -3", org_patch[OP_OCT_LO] == org_bi(OP_OCT_LO, 5) && strcmp(v.t, "+2") == 0);
+        oa_adj_adv(4u, 9);
+        check("  .. clamped at +3 (index 6)", org_ci(OP_OCT_LO, org_patch[OP_OCT_LO]) == 6u);
+        oa_adj_adv(4u, -99);
+        check("  .. and at -3 (index 0)", org_ci(OP_OCT_LO, org_patch[OP_OCT_LO]) == 0u);
+        oa_adj_adv(5u, -1);                                  /* PEDAL OCTAVE row: -1 */
+        oa_val_adv(5u, &v);
+        check("OCTAVES: the PEDAL OCTAVE row: -1", org_ci(OP_OCT_PED, org_patch[OP_OCT_PED]) == 2u && strcmp(v.t, "-1") == 0);
+        org_patch[OP_OCT_LO] = 0; org_patch[OP_OCT_PED] = 0;
+    }
     org_all_off();
     printf("%s\n", bad ? "MIDI ORGAN TEST FAILED" : "midi organ test passed");
     return bad != 0;

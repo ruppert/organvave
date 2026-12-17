@@ -591,7 +591,7 @@ static const uint32_t ORG_EXPR_Q15[61] = {32768, 29205, 26029, 23198, 20675, 184
 /* The organ's own settings, a record of ORG_PSIZE 7-bit values (stored in the autosave and in user presets: their
  * meaning is fixed, web/EDITOR_PROTOCOL.md). The main loop writes it (org_set_patch), the audio path takes it at its
  * next block (org_block). */
-#define ORG_PSIZE 96u
+#define ORG_PSIZE 98u
 enum {
     OP_UB = 0,                  /* upper drawbars 16' .. 1', 0..8 (9 bytes) */
     OP_LB = 9,                  /* lower drawbars (9) */
@@ -670,7 +670,9 @@ enum {
     OP_ROT_MICD = 93,          /* (0.13) the mics' distance: 0 NORMAL (42 cm, setBfree's default), 1 CLOSE (18 cm); 0 in older patches */
     OP_ROT_HDEC = 94,          /* (0.13.0) the horn's deceleration time, c9: index 4 is 3.0 s (setBfree's 0.321 s), x1.4 a step; 0 in older patches = index 4, the old default */
     OP_ROT_DDEC = 95,          /* (0.13.0) the drum's deceleration time, c9: index 4 is 1.4 s (setBfree's 1.371 s); 0 in older patches = index 4 */
-    OP_NUM                      /* (96: the record ends here) */
+    OP_OCT_LO = 96,             /* (0.19.0) PRESET SETTINGS: the lower manual's octave, -3 .. +3 (c7: index 3 is 0, so 0 in older patches); the notes it plays, split or MIDI */
+    OP_OCT_PED = 97,            /* (0.19.0) the pedals' octave, the same coding (the pedals' notes, split or MIDI) */
+    OP_NUM                      /* (98: the record ends here) */
 };
 /* ADVANCED EDIT's bytes: steps N and the default index D (the index is (byte + D) % N); the temperament and the crosstalk switch
  * are the older bytes 27 and 28 (N 3, D 0 and N 2, D 1: they keep their coding) */
@@ -680,6 +682,7 @@ static const org_adv_t ORG_ADV[] = {
     {OP_PC_NORM, 13, 0}, {OP_PC_SOFT, 13, 6}, {OP_PC_GAIN, 45, 22},
     {OP_PC_TRIG, 10, 9}, {OP_SC_HZ, 73, 13}, {OP_SC_V1, 25, 6}, {OP_SC_V2, 25, 12}, {OP_SC_V3, 25, 18},
     {OP_SPLIT, 2, 0}, {OP_SPLIT_PT, 61, 19},
+    {OP_OCT_LO, 7, 3}, {OP_OCT_PED, 7, 3},
     {OP_XT_LEAK, 101, 26},
 };
 #define ORG_NADV (sizeof ORG_ADV / sizeof ORG_ADV[0])
@@ -737,6 +740,8 @@ static uint32_t org_pmax(uint32_t i)
         return 4u;
     if (i == OP_ROT_SPEED)
         return 2u;
+    if (i == OP_OCT_LO || i == OP_OCT_PED)
+        return 6u;                      /* (0.19.0: the octave, seven steps, index 0 .. 6 = -3 .. +3) */
     if (i == OP_DRV_TONE)
         return 0u;                      /* (0.9.44: the tone stack's bytes took its place; org_sanitize moves an old value first) */
     if (i == OP_ROT_BAL || i == OP_DRV_FAT || (i > OP_DRV_TONE && i <= OP_ROT_DRAMP) || i == OP_ROT_HDEC || i == OP_ROT_DDEC)
@@ -994,50 +999,80 @@ static void org_bit_set(uint32_t *b, uint32_t n, uint32_t v)
     else
         b[n >> 5] &= ~(1u << (n & 31u));
 }
-static void org_split_keys(uint32_t note, uint32_t on)  /* the lower manual's key, and the pedal's under 56 (org_key_of) */
+/* the octaves (0.19.0, PRESET SETTINGS): UPPER is song.octave (OCT- / OCT+, -3 .. +3), LOWER and PEDAL are patch bytes.
+ * A note is the key as played (MIDI or the keyboard, before any octave); the manual it goes to decides its octave */
+static int32_t org_oct_man(uint32_t man, int32_t up)
 {
-    org_key(64u + note - 36u, on);
-    if (note < 56u)
-        org_key(128u + note - 24u, on);
+    if (man == 1u)
+        return (int32_t)org_ci(OP_OCT_LO, org_patch[OP_OCT_LO]) - 3;
+    if (man == 2u)
+        return (int32_t)org_ci(OP_OCT_PED, org_patch[OP_OCT_PED]) - 3;
+    return clamp(up, -3, 3);                /* up: song.octave, passed in by the caller (the engine does not read the song) */
 }
-static void org_press(uint32_t note)
+/* the key of manual man (0 upper, 1 lower, 2 pedal) a note sounds on, 255 if none: the manual's octave applied. The upper
+ * manual is 36..96 (keys 0..60), the lower 36..96 (64..124), the pedals 24..55 (128..159) */
+static uint32_t org_manual_key(uint32_t man, uint32_t note, int32_t up)
+{
+    int32_t n = (int32_t)note + 12 * org_oct_man(man, up);
+    if (man == 2u)
+        return n >= 24 && n <= 55 ? 128u + (uint32_t)(n - 24) : 255u;
+    if (n < 36 || n > 96)
+        return 255u;
+    return (man ? 64u : 0u) + (uint32_t)(n - 36);
+}
+static void org_split_keys(uint32_t note, uint32_t on, int32_t up)  /* the lower manual's key, and the pedal's (org_manual_key) */
+{
+    uint32_t k = org_manual_key(1u, note, up), kp = org_manual_key(2u, note, up);
+    if (k != 255u)
+        org_key(k, on);
+    if (kp != 255u)
+        org_key(kp, on);
+}
+static void org_press(uint32_t note, int32_t up)
 {
     if (org_patch[OP_SPLIT] && note < 36u + org_ci(OP_SPLIT_PT, org_patch[OP_SPLIT_PT])) {
         org_bit_set(org_ph_low, note, 1u);
-        org_split_keys(note, 1u);
-    } else
-        org_key(note - 36u, 1u);
+        org_split_keys(note, 1u, up);
+    } else {
+        uint32_t k = org_manual_key(0u, note, up);
+        if (k != 255u)
+            org_key(k, 1u);
+    }
 }
-static void org_let_go(uint32_t note)           /* whichever keys the note sounds on, the split's or the upper manual's */
+static void org_let_go(uint32_t note, int32_t up)  /* whichever keys the note sounds on, the split's or the upper manual's */
 {
     if (org_bit_get(org_ph_low, note)) {
         org_bit_set(org_ph_low, note, 0u);
-        org_split_keys(note, 0u);
-    } else
-        org_key(note - 36u, 0u);
+        org_split_keys(note, 0u, up);
+    } else {
+        uint32_t k = org_manual_key(0u, note, up);
+        if (k != 255u)
+            org_key(k, 0u);
+    }
 }
-static void org_note(uint32_t note, uint32_t on)
+/* up: the upper manual's octave (song.octave, -3 .. +3); a change of it while keys are down lets them go first (organ_app.c) */
+static void org_note(uint32_t note, uint32_t on, int32_t up)
 {
-    if (note < 36u || note > 96u)
+    if (note > 127u)
         return;
     org_bit_set(org_sus_pend, note, 0u);
     if (on) {
-        org_let_go(note);                       /* down again: the sound before goes up first */
-        org_press(note);
+        org_let_go(note, up);                   /* down again: the sound before goes up first */
+        org_press(note, up);
     } else if (org_sustain)
         org_bit_set(org_sus_pend, note, 1u);
     else
-        org_let_go(note);
+        org_let_go(note, up);
 }
 /* the pedal is up: the notes it held let go */
-static void org_sustain_up(void)
+static void org_sustain_up(int32_t up)
 {
     uint32_t n;
     org_sustain = 0;
     for (n = 36u; n <= 96u; n++)
         if (org_bit_get(org_sus_pend, n)) {
             org_bit_set(org_sus_pend, n, 0u);
-            org_let_go(n);
+            org_let_go(n, up);
         }
 }
 static void org_all_off(void)

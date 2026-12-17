@@ -350,7 +350,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     if (t->eng_req != t->engine)                        /* engine switch under way (engine_block, the next block) */
         return;
     if (t->engine == ENGI_ORGAN) {                      /* the organ: its keys, no voices (eng_organ.c) */
-        org_note(note, 1);
+        org_note(note, 1, song.octave);
         return;
     }
     for (i = 0; i < NVOICE; i++)
@@ -388,7 +388,7 @@ static void trk_note_off(track_t *t, uint32_t note)
 {
     uint32_t i, mode = trk_vmode(t);
     if (t->engine == ENGI_ORGAN) {
-        org_note(note, 0);
+        org_note(note, 0, song.octave);
         return;
     }
     mono_remove(t, note);                              /* a mode change must not retain a released key */

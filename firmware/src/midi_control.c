@@ -95,11 +95,9 @@ static void __attribute__((noinline)) midi_forget_all(void)
 static volatile uint8_t fm_dbar_rx[3][9];
 static volatile uint16_t fm_dbar_pend[3];
 static volatile uint8_t fm_rot_req;                      /* 0 none, 1 STOP, 2 SLOW, 3 FAST, 4 toggle */
-static uint32_t org_key_of(uint32_t man, uint32_t note)
+static uint32_t org_key_of(uint32_t man, uint32_t note)     /* (0.19.0: the manual's octave applied, eng_organ.c org_manual_key) */
 {
-    if (man == 2u)
-        return note >= 24u && note <= 55u ? 128u + note - 24u : 255u;
-    return note >= 36u && note <= 96u ? (man ? 64u : 0u) + note - 36u : 255u;
+    return org_manual_key(man, note, song.octave);
 }
 static void org_midi_note(uint32_t ch, uint32_t note, uint32_t vel)
 {

@@ -337,11 +337,11 @@ int main(int argc, char **argv)
     press(B_GLO);
     bad += check("  .. and GLO twice closes", oa_gl == 0);
 
-    /* octave keys: -2..2 */
+    /* octave keys: -3..3 (0.19.0: the range the PRESET SETTINGS UPPER OCTAVE row also has) */
     for (i = 0; i < 4u; i++) press(B_OCTUP);
-    bad += check("OCT+ four times: the top octave", song.octave == 2);
+    bad += check("OCT+ four times: the top octave", song.octave == 3);
     for (i = 0; i < 6u; i++) press(B_OCTDN);
-    bad += check("OCT- six times: the bottom octave", song.octave == -2);
+    bad += check("OCT- six times: the bottom octave", song.octave == -3);
 
     /* PERC & VIB (0.2.0): FX opens the page, ENV and LFO switch the percussion and the vibrato on HOME, the knobs and
      * ALGORITHM on the page; the lamps and the picture follow the patch */
@@ -663,7 +663,7 @@ int main(int argc, char **argv)
             press(B_EDIT);
             bad += check("PRESET SETTINGS (was ADVANCED EDIT): opened from HOME by one EDIT", oa_page == 8);
             h_a = frame_hash();
-            bad += check("  .. 18 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 16 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
+            bad += check("  .. 19 rows, the first picked (VOLUME; then SPLIT, no TUNING or TEMPERAMENT row)", OA_NR[8] == 19 && oa_row[8] == 0 && !strcmp(OA_LB[8][0], "VOLUME") && !strcmp(OA_LB[8][1], "SPLIT"));
             turn(EN_SELECT, 1);
             bad += check("  .. SELECT picks the next row (SPLIT)", oa_row[8] == 1);
             turn(EN_ALGO, 1);
@@ -682,13 +682,13 @@ int main(int argc, char **argv)
             org_set(OP_SPLIT_PT, 0);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, 1);
-            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 15);
+            bad += check("  .. SELECT stops at the last row (no wrap)", oa_row[8] == 18);
             for (i = 0; i < 40u; i++)
                 turn(EN_SELECT, -1);
             bad += check("  .. and at the first", oa_row[8] == 0);
             for (r = 0; r < OA_NR[8]; r++) {
                 uint32_t op = OA_AOP[r], rows_ok;
-                if (op == OA_VOL)                                /* (VOLUME is the preset's level: the check below is the patch's) */
+                if (op == OA_VOL || op == OA_OCT)                /* (VOLUME is the preset's level, UPPER OCTAVE the song's: neither is a patch byte) */
                     continue;
                 uint8_t before = org_patch[op];
                 oa_row[8] = (uint8_t)r;
@@ -703,21 +703,21 @@ int main(int argc, char **argv)
             {
                 oa_val_t v;
                 memset(org_patch + OP_TUNING, 0, ORG_PSIZE - OP_TUNING);
-                oa_val(8u, 10u, &v);
+                oa_val(8u, 13u, &v);
                 bad += check("  .. PERC TRIGGER 1'", !strcmp(v.t, "1'"));
-                oa_val(8u, 11u, &v);
-                bad += check("  .. VIBRATO RATE 7.25 HZ", !strcmp(v.t, "7.25 HZ") && !strcmp(OA_LB[8][11], "VIBRATO RATE"));
-                oa_val(8u, 5u, &v);
+                oa_val(8u, 14u, &v);
+                bad += check("  .. VIBRATO RATE 7.25 HZ", !strcmp(v.t, "7.25 HZ") && !strcmp(OA_LB[8][14], "VIBRATO RATE"));
+                oa_val(8u, 8u, &v);
                 bad += check("  .. PERC FAST 1.0 S", !strcmp(v.t, "1.0 S"));
-                oa_val(8u, 9u, &v);
+                oa_val(8u, 12u, &v);
                 bad += check("  .. PERC GAIN 11.0", !strcmp(v.t, "11.0"));
-                bad += check("  .. no PERC BUS A / B rows (retired in 0.18.7)", !strstr(OA_LB[8][10], "BUS") && OA_NR[8] == 16);
-                oa_val(8u, 3u, &v);
+                bad += check("  .. no PERC BUS A / B rows (retired in 0.18.7)", !strstr(OA_LB[8][13], "BUS") && OA_NR[8] == 19);
+                oa_val(8u, 6u, &v);
                 bad += check("  .. ATTACK CLICK 100 % by default (0.9.5)", !strcmp(v.t, "100 %"));
-                oa_val(8u, 4u, &v);
+                oa_val(8u, 7u, &v);
                 bad += check("  .. RELEASE CLICK 50.0 % by default (0.9.5)", !strcmp(v.t, "50.0 %"));
                 org_set(OP_ATK_LEVEL, org_bi(OP_ATK_LEVEL, 40));
-                oa_val(8u, 3u, &v);
+                oa_val(8u, 6u, &v);
                 bad += check("  .. ATTACK CLICK up to 200 %", !strcmp(v.t, "200 %"));
                 oa_val(8u, 1u, &v);
                 bad += check("  .. SPLIT OFF by default", !strcmp(v.t, "OFF") && !v.on);

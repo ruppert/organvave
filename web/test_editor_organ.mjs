@@ -84,16 +84,16 @@ await P.connect();
 await wait(120);
 ok(status().startsWith("Read ") && !byId("status").className.includes("bad"), `connect: the FM-1 answers and its patch is read ("${status()}")`);
 ok(byId("dev").textContent === "FM-1 MIDI", "connect: the port's name shows");
-ok(P.patch && P.patch.length === 96, "connect: a 96-byte organ patch is read");
+ok(P.patch && P.patch.length === 98, "connect: a 98-byte organ patch is read (0.19.0: the octaves at 96, 97)");
 const live = await direct(85, [0, 0]);
-ok(bytesEq(P.patch, live.slice(3, 3 + 96)), "connect: the patch equals the firmware's own (ORG_GET target 0)");
+ok(bytesEq(P.patch, live.slice(3, 3 + 98)), "connect: the patch equals the firmware's own (ORG_GET target 0)");
 
 // ---- 2: a factory patch copies here (target 2, index 3)
 byId("source").value = "2:3";
 await P.readPatch();
 await wait(120);
 const fac = await direct(85, [2, 3]);
-ok(bytesEq(P.patch, fac.slice(3, 3 + 96)), "factory 4 (2:3) reads the firmware's factory patch");
+ok(bytesEq(P.patch, fac.slice(3, 3 + 98)), "factory 4 (2:3) reads the firmware's factory patch");
 
 // ---- 3: edits go to the instrument: drawbar 1 (16') to 3, the tuning to 50 Hz
 P.patch[0] = 3;
@@ -135,7 +135,7 @@ byId("rhr").value = "8";                     // the horn's ramp, index 8: the by
 byId("rdr").value = "4";                     // the drum's ramp, index 4 (the default): the byte 0
 await P.sendPatch();
 await wait(120);
-const got3 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+const got3 = (await direct(85, [0, 0])).slice(3, 3 + 98);
 ok(got3[P.OP_ROT] === 1 && got3[P.OP_ROT_MODEL] === 1 && got3[P.OP_ROT_SPEED] === 2 && got3[P.OP_ROT_HORN] === 1 &&
    got3[P.OP_ROT_MIC] === 3 && got3[P.OP_ROT_BAL] === 6, "send: the rotary (on, CLASSIC 2, FAST, sharp horn, 90 degrees, horn level 6) reaches the instrument");
 ok(got3[P.OP_DRV_GAIN] === 9 && got3[P.OP_DRV_TYPE] === 3 && got3[P.OP_DRV_TONE] === 0 && got3[P.OP_DRV_OUT] === 7 &&
@@ -184,7 +184,7 @@ advc(82).inp.value = 1;                        // split on
 advc(83).inp.value = 30;                       // F#4
 await P.sendPatch();
 await wait(150);
-const got4 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+const got4 = (await direct(85, [0, 0])).slice(3, 3 + 98);
 ok(got4[57] === 20 && got4[59] === 37 && got4[63] === 4 && got4[77] === 1 && got4[81] === (2 - 18 + 25) % 25 && got4[82] === 1 && got4[83] === 11,
    "advanced: the bytes reach the instrument as (step - default) mod n (tuning 450 Hz, attack click 80 %, release click 60 %, no mute)");
 ok(got4[58] === 0 && got4[60] === 0 && got4[62] === 0 && got4[64] === 0 && got4[70] === 0 && got4[75] === 0 && got4[76] === 0 && got4[86] === 0 && got4[95] === 0,
@@ -212,16 +212,16 @@ ok(status().startsWith("Read failed") && status().includes("refused"), `read: a 
   byId("temp").value = "0";
   byId("temp").onchange();
   await wait(200);
-  const live1 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+  const live1 = (await direct(85, [0, 0])).slice(3, 3 + 98);
   ok(live1[P.OP_TEMP] === 0, "live: a tuning change reaches the instrument without Send");
   byId("perc").checked = !perc0;
   byId("perc").onchange();
   await wait(200);
-  const live2 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+  const live2 = (await direct(85, [0, 0])).slice(3, 3 + 98);
   ok(live2[P.OP_PERC] === (perc0 ? 0 : 1), "live: a switch reaches the instrument without Send");
   for (const v of ["2", "0", "1"]) { byId("temp").value = v; byId("temp").onchange(); }
   await wait(400);
-  const live3 = (await direct(85, [0, 0])).slice(3, 3 + 96);
+  const live3 = (await direct(85, [0, 0])).slice(3, 3 + 98);
   ok(live3[P.OP_TEMP] === 1, "live: quick changes end with the last value (the sends never overlap)");
   byId("temp").value = String(t0);
   byId("temp").onchange();

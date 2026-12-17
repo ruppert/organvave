@@ -208,7 +208,8 @@
 <script>
 // ---- the protocol (web/EDITOR_PROTOCOL.md): F0 7D 46 4C <cmd> <args> F7
 const CMD = { INFO: 1, ORG_GET: 85, ORG_PUT: 86 };
-const ORG_PSIZE = 96, ORG_PSIZE_OLD = 64, OP_LB = 9, OP_PB = 18, OP_TEMP = 27, OP_PERC = 29, OP_PERC_SOFT = 30,
+const ORG_PSIZE = 98, ORG_PSIZE_96 = 96, ORG_PSIZE_OLD = 64,   // 98 since 0.19.0 (the LOWER and PEDAL octaves); 96 since 0.9.4
+ OP_LB = 9, OP_PB = 18, OP_TEMP = 27, OP_PERC = 29, OP_PERC_SOFT = 30,
       OP_PERC_FAST = 31, OP_PERC_SEL = 32, OP_VIB = 33, OP_VIB_UP = 86, OP_VIB_LO = 87, OP_VIB_ROUTE = 88, OP_ROT = 34, OP_ROT_MODEL = 35, OP_ROT_SPEED = 36,
       OP_ROT_HORN = 37, OP_ROT_MIC = 38, OP_ROT_BAL = 39, OP_ROT_MICD = 93, OP_ROT_HDEC = 94, OP_ROT_DDEC = 95, OP_DRV = 40, OP_DRV_GAIN = 41, OP_EQ = 43, OP_EQ_LOW = 44, OP_EQ_MID = 45, OP_EQ_FREQ = 46, OP_EQ_HIGH = 47,
       OP_DRV_TYPE = 48, OP_DRV_TONE = 49, OP_DRV_OUT = 50, OP_ROT_HSLOW = 51, OP_ROT_HFAST = 52, OP_ROT_DSLOW = 53, OP_ROT_DFAST = 54,
@@ -273,7 +274,7 @@ const $ = (id) => document.getElementById(id);
 
 let dev = null;           // { input, output, name }
 let waiter = null;        // { cmd, resolve, timer } for the one request in flight
-let patch = null;         // the 96 bytes last read or edited (the sanitized layout is the device's)
+let patch = null;         // the ORG_PSIZE bytes last read or edited (the sanitized layout is the device's)
 let psize = ORG_PSIZE;    // what the device holds: 96 (0.9.4), or 64 (an older firmware: no ADVANCED EDIT)
 let busy = false;
 
@@ -336,7 +337,7 @@ async function open(p) {
     const info = await request(CMD.INFO, [], 1500);
     const n = info.length;
     info_psize = info[n - 1];
-    if (!(info[n - 3] === 0x4F && info[n - 2] === 1 && (info[n - 1] === ORG_PSIZE || info[n - 1] === ORG_PSIZE_OLD))) {
+    if (!(info[n - 3] === 0x4F && info[n - 2] === 1 && (info[n - 1] === ORG_PSIZE || info[n - 1] === ORG_PSIZE_96 || info[n - 1] === ORG_PSIZE_OLD))) {
       dev = null; return say("The device answers, but its firmware has no organ patch. Install OrganVave 0.1.0 or later.", "bad");
     }
   } catch (err) { dev = null; return say("The device did not answer: " + err.message + ". Check the cable and the port.", "bad"); }
@@ -352,7 +353,7 @@ function setEnabled(on) {
   $("connect").textContent = on ? "Reconnect" : "Connect";
 }
 
-// ORG_GET: target, index. Reply: target, index, rc, then the patch's 96 bytes (64 from an older firmware) when rc = 0
+// ORG_GET: target, index. Reply: target, index, rc, then the patch's ORG_PSIZE bytes (96 or 64 from an older firmware) when rc = 0
 async function fetchPatch(target, index) {
   const r = await request(CMD.ORG_GET, [target, index]);
   if (r[2] !== 0) throw new Error(RC[r[2]] || "rc " + r[2]);

@@ -27,7 +27,10 @@ static uint32_t kb_pitch(const track_t *t, uint32_t k, int32_t oct)
     return (uint32_t)clamp(53 + (int32_t)k + 12 * oct + t->p[P_TRANS], 0, 127);
 }
 static int32_t glo_transpose;             /* GLOBAL's TRANSPOSE (organ_app.c): -12 .. +12 on the keys played */
-static uint32_t kb_map(const track_t *t, uint32_t k) { return (uint32_t)clamp((int32_t)kb_pitch(t, k, song.octave) + glo_transpose, 0, 127); }
+/* the keyboard's octave for a track: the organ applies its octaves per manual when the key sounds (eng_organ.c org_manual_key),
+ * so its keys come unshifted (0.19.0); the other engines take OCT- / OCT+ here */
+static int32_t kb_oct(const track_t *t) { return t->engine == ENGI_ORGAN ? 0 : song.octave; }
+static uint32_t kb_map(const track_t *t, uint32_t k) { return (uint32_t)clamp((int32_t)kb_pitch(t, k, kb_oct(t)) + glo_transpose, 0, 127); }
 
 /* ------------------------------------------------------------- arp --- */
 static void arp_add(track_t *t, uint32_t note)
@@ -304,6 +307,7 @@ static void key_off(uint32_t k, track_t *t)
  * G#5..C6 above the highest G) play the organ as the 27 do: kb_pitch past either end (key -5..-1, 27..31), the octave
  * buttons and TRN, the manuals' split on the note. Not in DRAWBAR PRESET MODE (nothing there yet) nor under the splash */
 static uint8_t ext_note[FM1_NKEY];               /* note + 1 sounding, 0 = none */
+static uint8_t ext_out[FM1_NKEY];                /* (0.19.0) the note + 1 sent on MIDI OUT: with the keyboard's octave, which an organ's key does not carry */
 static void ext_keys_block(void)
 {
     int32_t e;
@@ -322,19 +326,24 @@ static void ext_keys_block(void)
                 ext_note[kk] = 0;
                 if (!midi_local_held(x)) {
                     input_off(TSEL, x);
-                    midi_out_event(0x08u | (0x80u | MO_CH) << 8 | x << 16);
+                    midi_out_event(0x08u | (0x80u | MO_CH) << 8 | (uint32_t)(ext_out[kk] - 1u) << 16);
                 }
+                ext_out[kk] = 0;
             }
             continue;
         }
         if (ext_note[kk] || kb_boot_hold || org_dbp_mode)
             continue;
-        x = (uint32_t)clamp(53 + (int32_t)kk - (int32_t)SMK_KEY_F3 + 12 * song.octave + TSEL->p[P_TRANS], 0, 127);
-        ext_note[kk] = (uint8_t)(x + 1u);
-        if (midi_note_held(TSEL, x))
-            continue;
-        input_on(TSEL, x, KB_VEL);
-        midi_out_event(0x09u | (0x90u | MO_CH) << 8 | x << 16 | KB_VEL << 24);
+        x = (uint32_t)clamp(53 + (int32_t)kk - (int32_t)SMK_KEY_F3 + 12 * kb_oct(TSEL) + TSEL->p[P_TRANS], 0, 127);
+        {   /* the note on MIDI OUT carries the keyboard's octave whatever the engine does with it (kb_oct: an organ's keys do not) */
+            uint32_t xo = (uint32_t)clamp(53 + (int32_t)kk - (int32_t)SMK_KEY_F3 + 12 * song.octave + TSEL->p[P_TRANS], 0, 127);
+            ext_note[kk] = (uint8_t)(x + 1u);
+            ext_out[kk] = (uint8_t)(xo + 1u);
+            if (midi_note_held(TSEL, x))
+                continue;
+            input_on(TSEL, x, KB_VEL);
+            midi_out_event(0x09u | (0x90u | MO_CH) << 8 | xo << 16 | KB_VEL << 24);
+        }
     }
 }
 #endif

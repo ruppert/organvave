@@ -20,7 +20,7 @@ from organ_bank import BANK  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "firmware", "src", "eng_organ_presets.h")
 DUMP = os.path.join(HERE, "setbfree_ref", "tonegen_dump.txt")
-PSIZE = 96
+PSIZE = 98                                              # (0.19.0: + OP_OCT_LO 96, OP_OCT_PED 97)
 OP_UB, OP_LB, OP_PB, OP_TEMP = 0, 9, 18, 27
 # 0.15.0: the crosstalk is setBfree's again (ported to eng_organ_xt.c, always on). The levels are computed with it (the
 # contributions of tonegen_dump.txt's contrib lines). The crosstalk is not a preset byte: its six parameters (bytes 64..69)

@@ -1129,7 +1129,7 @@ static int32_t send_step(int32_t v, int32_t s) { return send_val(clamp(send_pct(
  * and the knobs 1 to 4 go straight to the first four rows. A list longer than the screen scrolls with the pick. The rows of a page
  * are what oa_val shows and oa_adj1 changes (one detent). */
 #define OA_VIS 8u                                       /* rows on the screen (AF_M, 24 px apart: 34 .. 202, down to the foot rule) */
-static const uint8_t OA_NR[9] = {0, 0, 5, 15, 6, 4, 6, 4, 16};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
+static const uint8_t OA_NR[9] = {0, 0, 5, 15, 6, 4, 6, 4, 19};   /* (DRIVE 6 rows: the tone stack since 0.9.44; no switch since 0.11.1) */
 static const char *const OA_LB[9][28] = {
     {0},
     {0},
@@ -1139,7 +1139,7 @@ static const char *const OA_LB[9][28] = {
     {"SEND", "TYPE", "SIZE", "TONE"},
     {"SEND", "TYPE", "TIME", "FEEDBACK", "COLOUR", "MIX"},
     {"LOW", "MID", "HIGH", "MID FREQ"},
-    {"VOLUME", "SPLIT", "SPLIT POINT", "ATTACK CLICK", "RELEASE CLICK",
+    {"VOLUME", "SPLIT", "SPLIT POINT", "UPPER OCTAVE", "LOWER OCTAVE", "PEDAL OCTAVE", "ATTACK CLICK", "RELEASE CLICK",
      "PERC FAST", "PERC SLOW", "PERC NORMAL", "PERC SOFT", "PERC GAIN", "PERC TRIGGER",
      "VIBRATO RATE", "VIB1 DEPTH", "VIB2 DEPTH", "VIB3 DEPTH",
      "LEAKAGE"},
@@ -1147,8 +1147,9 @@ static const char *const OA_LB[9][28] = {
 /* PRESET SETTINGS (ADVANCED EDIT until 0.9.77): row -> the patch byte (eng_organ.c OP_*). The knobs 1-4 go to the first four rows.
  * OA_VOL is no patch byte: the first row is the preset's volume, the track's P_LEVEL (0..127, 0 OFF, 112 0 dB) */
 #define OA_VOL 0xFFu
+#define OA_OCT 0xFEu                                    /* (0.19.0) the upper manual's octave: song.octave (OCT- / OCT+), no patch byte */
 static const uint8_t OA_AOP[28] = {
-    OA_VOL, OP_SPLIT, OP_SPLIT_PT, OP_ATK_LEVEL, OP_REL_LEVEL,
+    OA_VOL, OP_SPLIT, OP_SPLIT_PT, OA_OCT, OP_OCT_LO, OP_OCT_PED, OP_ATK_LEVEL, OP_REL_LEVEL,
     OP_PC_FAST, OP_PC_SLOW, OP_PC_NORM, OP_PC_SOFT, OP_PC_GAIN, OP_PC_TRIG,
     OP_SC_HZ, OP_SC_V1, OP_SC_V2, OP_SC_V3,
     OP_XT_LEAK,
@@ -1162,6 +1163,16 @@ typedef struct {
 } oa_val_t;
 
 static void oa_vt(oa_val_t *v, const char *s) { str_cpy(v->t, s, 16); }
+static void oa_voct(oa_val_t *v, int32_t x)              /* (0.19.0) an octave: "+2", "0", "-3" */
+{
+    if (x > 0) {
+        v->t[0] = '+';
+        fmt_int(v->t + 1, x);
+    } else
+        fmt_int(v->t, x);
+    v->mn = 0;
+    v->on = 1;
+}
 static void oa_vnum(oa_val_t *v, int32_t x, int32_t dec, const char *unit)   /* x with dec decimals, then the unit */
 {
     fmt_fix(v->t, x, (uint32_t)dec);
@@ -1230,11 +1241,17 @@ static void oa_val_adv(uint32_t r, oa_val_t *v)
         oa_vsw(v, OP_SPLIT, "OFF", "ON");
         return;
     }
+    if (op == OA_OCT) {                                     /* (0.19.0) the upper manual's octave: song.octave */
+        oa_voct(v, song.octave);
+        return;
+    }
     i = oa_ai(op);
     v->on = 1;
     switch (op) {
     case OP_ATK_LEVEL:  oa_vnum(v, i * 5, 0, " %"); break;
     case OP_REL_LEVEL:  oa_vnum(v, i * 25, 1, " %"); break;
+    case OP_OCT_LO:
+    case OP_OCT_PED:    oa_voct(v, i - 3); break;
     case OP_SPLIT_PT:   {
         char *t = v->t;
         uint32_t nt = 36u + (uint32_t)i;
@@ -1399,6 +1416,7 @@ static void oa_eqs(uint32_t op, int32_t d)
 {
     org_set(op, eq_byte(clamp(eq_db(org_patch[op] <= 24u ? org_patch[op] : 0u) + d, -12, 12)));
 }
+static void oct_step(int32_t d);                  /* (defined with the buttons, below) */
 static void oa_adj_adv(uint32_t r, int32_t d)
 {
     uint32_t op = OA_AOP[r];
@@ -1406,12 +1424,19 @@ static void oa_adj_adv(uint32_t r, int32_t d)
         TSEL->p[P_LEVEL] = (uint8_t)clamp(TSEL->p[P_LEVEL] + d, 0, 127);
         return;
     }
+    if (op == OA_OCT) {                                     /* (0.19.0) the upper manual's octave, OCT- / OCT+'s */
+        oct_step(d);
+        return;
+    }
     if (op == OP_SPLIT)
         org_set(OP_SPLIT, d > 0 ? 1u : 0u);
     else if (op == OP_SPLIT_PT && !org_patch[OP_SPLIT])
         return;                                                  /* (the point is enabled by SPLIT) */
     else {
+        uint32_t was = org_patch[op];
         org_set(op, org_bi(op, (uint32_t)clamp(oa_ai(op) + d, 0, (int32_t)org_pmax(op))));
+        if ((op == OP_OCT_LO || op == OP_OCT_PED) && org_patch[op] != was)
+            org_all_off();                                       /* the notes on that manual sound at the old octave: let them go */
     }
 }
 static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
@@ -2240,9 +2265,9 @@ static void oa_buttons(uint32_t pressed)
     if ((pressed >> panel.btn[B_LFO]) & 1u)               /* LFO: the UP tab on or off (0.9.46, owner); the selector stays */
         oa_lfo();
     if ((pressed >> panel.btn[B_OCTDN]) & 1u)
-        song.octave = song.octave > -2 ? song.octave - 1 : song.octave;
+        oct_step(-1);
     if ((pressed >> panel.btn[B_OCTUP]) & 1u)
-        song.octave = song.octave < 2 ? song.octave + 1 : song.octave;
+        oct_step(1);
 }
 
 /* MIDI CCs the ISR noted (midi_control.c org_midi_cc): the drawbars of the three manuals and the rotor's speed */
@@ -2440,6 +2465,15 @@ static void home_knobs(void)
     }
 }
 
+/* the upper manual's octave (OCT- / OCT+ and the PRESET SETTINGS row): -3 .. +3; a change lets the notes go (they sound at the old octave) */
+static void oct_step(int32_t d)
+{
+    int32_t o = clamp((int32_t)song.octave + d, -3, 3);
+    if (o != song.octave) {
+        song.octave = (int8_t)o;
+        org_all_off();
+    }
+}
 static void oa_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), k;
@@ -2726,7 +2760,7 @@ static void oa_init(void)
     t->p[P_MUTE] = 0;
     t->p[P_AMODE] = 0;                                    /* (no arpeggiator on the organ) */
     song.sel = 0;
-    song.octave = (int8_t)clamp(song.octave, -2, 2);
+    song.octave = (int8_t)clamp(song.octave, -3, 3);
     oa_cfg_load();
     oa_page = 0;
     oa_primed = 0;
