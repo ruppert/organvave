@@ -341,6 +341,15 @@ static __attribute__((noinline)) void org_fragment(void)
                 w->gd = w->sum;
                 w->pgd = w->pn;
                 w->sgd = w->ssum;
+            } else if (w->rflags & ORG_MOD) {
+                /* 0.19.0: a key joins or leaves a wheel that already sounds (C4 and C5 share one tonewheel). The level
+                 * went from old to new with no ramp, a step at the next fragment (the click the owner heard). Now it
+                 * is ramped over this fragment with the attack envelope (the smooth cosine at CLICK 0 %): the same
+                 * law as ORG_ADD, from old instead of 0 */
+                w->env = org.atk[i & 7u];
+                w->gd = w->sum - old;
+                w->pgd = w->pn - oldp;
+                w->sgd = w->ssum - olds;
             } else {
                 w->env = 0;
                 w->gd = 0;

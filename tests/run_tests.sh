@@ -90,6 +90,8 @@ run "update loader, SMK-37 Pro: app area 0x4000-0x9CFFF, protected ranges untouc
 
 $HC -o "$OUT/organ_app_test" tests/organ_app_test.c -lm
 run "the organ's app: HOME and DRAWBARS (the knobs, SELECT, a knob on HOME), PRESETS over the factory and the user presets, SAVE, GLO, octave, keys and MIDI to the organ" "$OUT/organ_app_test" "$OUT/oa"
+$HC -o "$OUT/organ_click_test" tests/organ_click_test.c -lm
+run "the organ, the click on a shared wheel (0.19.0): a key that joins or leaves a sounding wheel is ramped, not stepped, at CLICK 0" "$OUT/organ_click_test"
 $HC -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_organ_test" tests/smk_organ_test.c -lm
 $HC -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_enc_test" tests/smk_enc_test.c -lm
 run "SMK-37 encoders: a fast turn (one frame a change, ~150 detents/s) counts every detent, slow turns too" "$OUT/smk_enc_test"
