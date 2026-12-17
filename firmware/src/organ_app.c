@@ -2024,6 +2024,7 @@ static uint32_t oa_signature(void)
          (uint32_t)song.g[G_DFDBK] << 21) * 16777619u;
     h = (h ^ (uint32_t)song.g[G_DCOLOR] ^ (uint32_t)song.g[G_DMIX] << 7 ^ (uint32_t)(cpu_pop != 0u) << 15 ^ (uint32_t)oa_dbp << 16 ^ (uint32_t)oa_dbp_sv << 18 ^ (uint32_t)oa_dbp_slot << 20) * 16777619u;
     h = (h ^ (oa_fl_on() ? oa_fl_until : 0u)) * 16777619u;   /* a quick message: drawn, then gone */
+    h = (h ^ (uint32_t)(song.octave + 8)) * 16777619u;      /* (0.19.0) OCT- / OCT+: the UPPER OCTAVE row and the main page redraw at once */
 #if BOARD_SMK37
     h = (h ^ (oa_mv_on() ? 0x80000000u | oa_mv_val() : 0u)) * 16777619u;   /* (the MASTER VOLUME pop-up) */
     h = (h ^ smk_out_mode ^ (uint32_t)smk_out_ch << 2) * 16777619u;   /* 0.18.20: MIDI OUT and MIDI OUT CH redraw as they change */

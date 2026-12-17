@@ -342,6 +342,14 @@ int main(int argc, char **argv)
     bad += check("OCT+ four times: the top octave", song.octave == 3);
     for (i = 0; i < 6u; i++) press(B_OCTDN);
     bad += check("OCT- six times: the bottom octave", song.octave == -3);
+    {   /* (0.19.0) the picture follows the octave at once, on any page: OCT+ is a new picture */
+        uint32_t sg_oct = oa_signature();
+        press(B_OCTUP);
+        bad += check("OCT+ redraws at once (the signature follows the octave)", song.octave == -2 && oa_signature() != sg_oct);
+        press(B_OCTUP);
+        press(B_OCTDN);
+        press(B_OCTDN);
+    }
 
     /* PERC & VIB (0.2.0): FX opens the page, ENV and LFO switch the percussion and the vibrato on HOME, the knobs and
      * ALGORITHM on the page; the lamps and the picture follow the patch */
