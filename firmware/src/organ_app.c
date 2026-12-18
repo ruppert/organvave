@@ -1433,10 +1433,7 @@ static void oa_adj_adv(uint32_t r, int32_t d)
     else if (op == OP_SPLIT_PT && !org_patch[OP_SPLIT])
         return;                                                  /* (the point is enabled by SPLIT) */
     else {
-        uint32_t was = org_patch[op];
         org_set(op, org_bi(op, (uint32_t)clamp(oa_ai(op) + d, 0, (int32_t)org_pmax(op))));
-        if ((op == OP_OCT_LO || op == OP_OCT_PED) && org_patch[op] != was)
-            org_all_off();                                       /* the notes on that manual sound at the old octave: let them go */
     }
 }
 static void oa_adj1(uint32_t pg, uint32_t r, int32_t d)
@@ -2466,13 +2463,12 @@ static void home_knobs(void)
     }
 }
 
-/* the upper manual's octave (OCT- / OCT+ and the PRESET SETTINGS row): -3 .. +3; a change lets the notes go (they sound at the old octave) */
+/* the upper manual's octave (OCT- / OCT+ and the PRESET SETTINGS row): -3 .. +3; the notes that sound keep their octave until released */
 static void oct_step(int32_t d)
 {
     int32_t o = clamp((int32_t)song.octave + d, -3, 3);
     if (o != song.octave) {
         song.octave = (int8_t)o;
-        org_all_off();
     }
 }
 static void oa_input(void)

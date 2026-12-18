@@ -384,7 +384,7 @@ static int chk_hang(char *msg, uint32_t n)
                 fm1_in.notes = keys;
                 ev++;
             } else if (r == 9u) {                  /* an octave button */
-                song.octave = (int8_t)((int)rnd(7) - 3);     /* (-3 .. +3, as the OCT buttons: a change lets the keys go, organ_app.c oct_step) */
+                song.octave = (int8_t)((int)rnd(7) - 3);     /* (-3 .. +3, as the OCT buttons: the notes that sound keep their octave) */
                 org_all_off();
             }
             blk();

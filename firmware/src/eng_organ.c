@@ -982,11 +982,10 @@ static void org_block(struct track *t)          /* audio path, before the render
 }
 /* THE NOTES (1.1.1): the keys of the FM-1 and the SMK-37 (voice.c trk_note_on / trk_note_off) and the split. A note is the
  * upper manual's key (36..96); with OP_SPLIT on and the note under SPLIT POINT it is the lower manual's key and the pedal's
- * (the same keys MIDI plays in midi_control.c org_midi_note). org_ph_low marks the notes that sound there.
+ * (the same keys MIDI plays in midi_control.c org_midi_note). org_held remembers the keys each note holds.
  * SUSTAIN (SMK-37, GLOBAL > PEDAL FUNCTION: SUSTAIN; smk_organ.c): while the pedal holds (org_sustain) a note's release waits
  * (org_sus_pend) and goes up with the pedal. MIDI notes do not pass here, so the pedal does not hold them. */
 uint8_t org_sustain;
-static uint32_t org_ph_low[4];                  /* bit note: the split's note, sounding on the lower manual and the pedal */
 static uint32_t org_sus_pend[4];                /* bit note: let go while the pedal held */
 static uint32_t org_bit_get(const uint32_t *b, uint32_t n)
 {
@@ -1020,68 +1019,82 @@ static uint32_t org_manual_key(uint32_t man, uint32_t note, int32_t up)
         return 255u;
     return (man ? 64u : 0u) + (uint32_t)(n - 36);
 }
-static void org_split_keys(uint32_t note, uint32_t on, int32_t up)  /* the lower manual's key, and the pedal's (org_manual_key) */
+/* the keys a note holds, by source: 0 the upper manual (the keyboard, the upper MIDI channel, and below SPLIT POINT the lower
+ * manual's and the pedal's keys), 1 the lower manual's channel, 2 the pedal's. Written at the note-on, so the note-off lets go
+ * of exactly those keys whatever the octaves are by then: a change of an octave does not cut the notes that sound.
+ * Each entry is the key + 1 (0: none), so the zeroed table is empty */
+static uint8_t org_held[3][128][2];
+static void org_src_press(uint32_t src, uint32_t note, int32_t up)
 {
-    uint32_t k = org_manual_key(1u, note, up), kp = org_manual_key(2u, note, up);
-    if (k != 255u)
-        org_key(k, on);
-    if (kp != 255u)
-        org_key(kp, on);
+    uint32_t k1, k2 = 255u;
+    if (src == 0u && org_patch[OP_SPLIT] && note < 36u + org_ci(OP_SPLIT_PT, org_patch[OP_SPLIT_PT])) {
+        k1 = org_manual_key(1u, note, up);          /* the split: the lower manual's key and the pedal's */
+        k2 = org_manual_key(2u, note, up);
+    } else
+        k1 = org_manual_key(src, note, up);
+    org_held[src][note][0] = (uint8_t)(k1 + 1u);
+    org_held[src][note][1] = (uint8_t)(k2 + 1u);
+    if (k1 != 255u)
+        org_key(k1, 1u);
+    if (k2 != 255u)
+        org_key(k2, 1u);
 }
-static void org_press(uint32_t note, int32_t up)
+static void org_src_let_go(uint32_t src, uint32_t note)
 {
-    if (org_patch[OP_SPLIT] && note < 36u + org_ci(OP_SPLIT_PT, org_patch[OP_SPLIT_PT])) {
-        org_bit_set(org_ph_low, note, 1u);
-        org_split_keys(note, 1u, up);
-    } else {
-        uint32_t k = org_manual_key(0u, note, up);
-        if (k != 255u)
-            org_key(k, 1u);
+    uint32_t j;
+    for (j = 0; j < 2u; j++) {
+        uint32_t k = org_held[src][note][j];
+        if (k != 0u)
+            org_key(k - 1u, 0u);
+        org_held[src][note][j] = 0u;
     }
 }
-static void org_let_go(uint32_t note, int32_t up)  /* whichever keys the note sounds on, the split's or the upper manual's */
+/* a note of a source goes down (on) or up; a down again lets the sound before go first */
+static void org_src_note(uint32_t src, uint32_t note, uint32_t on, int32_t up)
 {
-    if (org_bit_get(org_ph_low, note)) {
-        org_bit_set(org_ph_low, note, 0u);
-        org_split_keys(note, 0u, up);
-    } else {
-        uint32_t k = org_manual_key(0u, note, up);
-        if (k != 255u)
-            org_key(k, 0u);
-    }
+    if (note > 127u)
+        return;
+    org_src_let_go(src, note);
+    if (on)
+        org_src_press(src, note, up);
 }
-/* up: the upper manual's octave (song.octave, -3 .. +3); a change of it while keys are down lets them go first (organ_app.c) */
+/* the notes of a source all let go (MIDI: its channel's control-off, a panic) */
+static void org_src_off(uint32_t src)
+{
+    uint32_t n;
+    for (n = 0; n < 128u; n++)
+        org_src_let_go(src, n);
+}
+/* up: the upper manual's octave (song.octave, -3 .. +3), used when a note goes down; the octave may change while it sounds */
 static void org_note(uint32_t note, uint32_t on, int32_t up)
 {
     if (note > 127u)
         return;
     org_bit_set(org_sus_pend, note, 0u);
-    if (on) {
-        org_let_go(note, up);                   /* down again: the sound before goes up first */
-        org_press(note, up);
-    } else if (org_sustain)
+    if (on)
+        org_src_note(0u, note, 1u, up);
+    else if (org_sustain)
         org_bit_set(org_sus_pend, note, 1u);
     else
-        org_let_go(note, up);
+        org_src_note(0u, note, 0u, up);
 }
-/* the pedal is up: the notes it held let go */
-static void org_sustain_up(int32_t up)
+/* the pedal is up: the notes it held let go (their own keys) */
+static void org_sustain_up(void)
 {
     uint32_t n;
     org_sustain = 0;
     for (n = 36u; n <= 96u; n++)
         if (org_bit_get(org_sus_pend, n)) {
             org_bit_set(org_sus_pend, n, 0u);
-            org_let_go(n, up);
+            org_src_note(0u, n, 0u, 0);
         }
 }
 static void org_all_off(void)
 {
     uint32_t k;
-    for (k = 0; k < 4u; k++) {
+    for (k = 0; k < 4u; k++)
         org_sus_pend[k] = 0;
-        org_ph_low[k] = 0;
-    }
+    memset(org_held, 0, sizeof org_held);
     for (k = 0; k < ORG_NKEY; k++)
         if (org.keys[k])
             org_key(k, 0);

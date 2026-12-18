@@ -260,7 +260,7 @@ int main(void)
     org_sustain = 1;
     org_note(48, 1, song.octave); org_note(48, 0, song.octave);
     check("KEYS split and SUSTAIN: the pedal holds the split's note", org.keys[64 + 12] && org.keys[128 + 24]);
-    org_sustain_up(song.octave);
+    org_sustain_up();
     check("  .. pedal up: released", down() == 0u);
     org_patch[OP_SPLIT] = 0;
     org_all_off();
@@ -287,6 +287,22 @@ int main(void)
           org.keys[88] && org.keys[140] && !org.keys[12] && down() == 2u);
     off(0, 48); step();
     org_patch[OP_SPLIT] = 0;
+    {   /* (0.19.0) a note that sounds keeps its key when the octave changes: its own note-off lets that key go, and nothing sticks */
+        song.octave = 0;
+        on(0, 60); step();                                  /* C4 at 0: upper key 24 */
+        song.octave = 1; step();
+        check("a MIDI note held, then OCT+: it still sounds on the key it started on (24), and not on the new one (36)", org.keys[24] && !org.keys[36] && down() == 1u);
+        off(0, 60); step();
+        check("  .. its note-off lets go of key 24: nothing sounds", down() == 0u);
+        song.octave = 0;
+        org_all_off();
+        org_note(60, 1, 0);
+        song.octave = 1;
+        check("a key held, then OCT+: it still sounds on key 24", org.keys[24] && !org.keys[36] && down() == 1u);
+        org_note(60, 0, 1);
+        check("  .. its note-off lets go of key 24 (no key stuck)", down() == 0u);
+        song.octave = 0;
+    }
     org_patch[OP_OCT_LO] = (uint8_t)org_bi(OP_OCT_LO, 3);
     org_patch[OP_OCT_PED] = (uint8_t)org_bi(OP_OCT_PED, 3);
     check("  .. the octave bytes read 0 as the default (index 3)", org_ci(OP_OCT_LO, org_patch[OP_OCT_LO]) == 3u && org_ci(OP_OCT_PED, org_patch[OP_OCT_PED]) == 3u);

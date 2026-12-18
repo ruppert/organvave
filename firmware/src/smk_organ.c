@@ -304,7 +304,7 @@ static void smk_pedal(void)
     } else if (smk_ped_rev ? raw < 300u : raw > 700u) {
         smk_ped_down = 0;
         if (smk_ped_fn)
-            org_sustain_up(song.octave);
+            org_sustain_up();
     }
 }
 /* at power-on, after the splash (the pedal's reading has settled; FMini-1's sus_boot): a pedal that reads pressed (raw low)
